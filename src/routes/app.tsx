@@ -24,7 +24,7 @@ import { SafeBoundary } from "@/components/samflash/SafeBoundary";
 import { ProfilePicker } from "@/components/samflash/ProfilePicker";
 import { useSellerMode } from "@/lib/seller-mode";
 import { WelcomeGate } from "@/components/samflash/WelcomeGate";
-import { PlansSheet } from "@/components/samflash/PlansSheet";
+import { SubscriptionsPage } from "@/components/samflash/SubscriptionsPage";
 import { NotificationBell } from "@/components/samflash/NotificationBell";
 import { NotificationGate } from "@/components/samflash/NotificationGate";
 import { useGenerations, type Generation } from "@/hooks/useGenerations";
@@ -408,7 +408,12 @@ function AppFeedInner() {
         <SupportReplyNotifier enabled={!!session} />
         <OnboardingSurvey enabled={!!session} />
         {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
-        {plansOpen && <PlansSheet onClose={() => setPlansOpen(false)} />}
+        {plansOpen && (
+          <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#05060b]">
+            <button type="button" onClick={() => setPlansOpen(false)} className="fixed left-4 top-4 z-[61] rounded-full border border-white/15 bg-black/60 px-4 py-2 text-sm font-semibold text-white">‹ Fermer</button>
+            <SubscriptionsPage />
+          </div>
+        )}
         {recreateOpen && (
           <TemplateRecreateModal
             videoUrl={RECREATE_TEMPLATE.videoUrl}

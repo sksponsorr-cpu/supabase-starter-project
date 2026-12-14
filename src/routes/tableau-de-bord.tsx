@@ -109,6 +109,21 @@ function TableauDeBordPage() {
     return { spent, earned };
   }, [ledger]);
 
+  // Crédits expirés : restes des lots dont la date est passée.
+  const [expires, setExpires] = useState<number | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from("credit_grants")
+      .select("remaining")
+      .eq("user_id", user.id)
+      .gt("remaining", 0)
+      .lte("expires_at", new Date().toISOString())
+      .then(({ data }: { data: { remaining: number }[] | null }) =>
+        setExpires((data ?? []).reduce((total, r) => total + Number(r.remaining || 0), 0)),
+      );
+  }, [user]);
+
   const costs = [
     { icon: ImageIcon, label: "Image 480p", value: creditCostFor("image", 0, "480p") },
     { icon: ImageIcon, label: "Image 720p", value: creditCostFor("image", 0, "720p") },
@@ -175,6 +190,10 @@ function TableauDeBordPage() {
               <div className="rounded-2xl bg-background/50 p-3">
                 <p className="text-xs text-muted-foreground">Crédits utilisés</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums">−{stats.spent}</p>
+              </div>
+              <div className="rounded-2xl bg-background/50 p-3">
+                <p className="text-xs text-muted-foreground">Crédits expirés</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums text-amber-400">{expires ?? "…"}</p>
               </div>
             </div>
           )}
