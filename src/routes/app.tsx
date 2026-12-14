@@ -226,7 +226,7 @@ function AppFeedInner() {
 
       <div className={`flex-1 transition-all flex flex-col overflow-x-hidden ${isCollapsed ? "md:pl-16" : "md:pl-60"}`}>
         <TrialGift visible={!!session} />
-        {session && <div className="mx-auto mt-4 w-full max-w-2xl px-4"><NewYearBanner /></div>}
+        {session && <div className="mx-auto mt-16 w-full max-w-2xl px-4 md:mt-4"><NewYearBanner /></div>}
         {session && <div className="fixed right-3 top-3 z-40"><NotificationBell /></div>}
         {session && <NotificationGate />}
 

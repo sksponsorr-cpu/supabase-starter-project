@@ -128,7 +128,7 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
 
         {/* Cartes des offres */}
         {loading ? (
-          <p className="mt-10 text-center text-sm text-white/60">Chargement des offres…</p>
+          <div aria-busy="true" aria-label="Chargement des offres" className="mt-7 flex min-h-[440px] justify-center gap-4 overflow-hidden"><div className="h-[420px] w-[min(82vw,320px)] shrink-0 animate-pulse rounded-3xl bg-white/5" /><div className="hidden h-[420px] w-[min(82vw,320px)] shrink-0 animate-pulse rounded-3xl bg-white/5 sm:block" /></div>
         ) : (
           <>
             <div
