@@ -1,6 +1,3 @@
--- Retire les anciennes offres « Super grok » de la page des offres.
--- Elles restaient actives depuis la première version du catalogue ; les offres actuelles ne sont pas touchées.
-update public.product_prices
-set active = false
-where active = true
-  and (id in ('base', 'plus', 'heavy') or label ilike 'super grok%');
+-- Retire seulement l'ancienne offre « heavy ». Les offres actuelles (base = Sam Flash Light, plus = Sam Flash Pro) restent actives.
+update public.product_prices set active = false where id = 'heavy';
+update public.product_prices set active = true where id in ('base', 'plus');
