@@ -1,30 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { TransferCredits } from "@/components/samflash/TransferCredits";
-import { SellerSidebar } from "@/components/samflash/SellerSidebar";
-import { useAuth } from "@/hooks/useAuth";
 
+// Page gelée : bientôt disponible.
 export const Route = createFileRoute("/vendeur/parametres")({
-  head: () => ({ meta: [{ title: "Paramètres vendeur — Sam flash 2.0" }] }),
-  component: VendeurParametres,
+  component: ComingSoon,
 });
 
-/** Paramètres propres à l'espace vendeur : compte vendeur et crédits vendeur. */
-function VendeurParametres() {
-  const { user } = useAuth();
+function ComingSoon() {
   return (
-    <div className="flex min-h-screen">
-      <SellerSidebar />
-      <main className="mx-auto w-full max-w-2xl px-4 pb-16 pt-16">
-        <Link to="/vendeur" className="text-sm text-muted-foreground">← Espace vendeur</Link>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">Paramètres vendeur</h1>
-        <section className="mt-6 space-y-4">
-          <div className="rounded-3xl border border-border bg-card p-5">
-            <p className="text-xs uppercase tracking-widest text-muted-foreground">Compte vendeur</p>
-            <p className="mt-2 text-sm text-foreground">{user?.email ?? "—"}</p>
-          </div>
-          <TransferCredits />
-        </section>
-      </main>
-    </div>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-black px-6 text-center text-white">
+      <span className="rounded-full border border-white/15 bg-white/5 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-lime-300 backdrop-blur-xl">
+        Bientôt disponible
+      </span>
+      <h1 className="text-3xl font-extrabold tracking-tight">Cet espace arrive bientôt</h1>
+      <p className="max-w-sm text-sm text-white/60">Nous finalisons cette section. Revenez très prochainement.</p>
+      <Link to="/" className="mt-2 rounded-full bg-lime-300 px-5 py-2.5 text-sm font-bold text-black">Retour à l'accueil</Link>
+    </main>
   );
 }

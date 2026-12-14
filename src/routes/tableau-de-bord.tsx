@@ -62,6 +62,7 @@ function TableauDeBordPage() {
   const navigate = useNavigate();
   const { session, user, loading } = useAuth();
   const [balance, setBalance] = useState<number | null>(null);
+  const [nextExpiry, setNextExpiry] = useState<{ remaining: number; expires_at: string } | null>(null);
   const [sub, setSub] = useState<SubRow | null>(null);
   const [ledger, setLedger] = useState<LedgerRow[] | null>(null);
 
@@ -71,12 +72,19 @@ function TableauDeBordPage() {
 
   useEffect(() => {
     if (!user) return;
-    void supabase
-      .from("profiles")
-      .select("credits_balance")
-      .eq("id", user.id)
-      .maybeSingle()
-      .then(({ data }) => setBalance(data?.credits_balance ?? 0));
+    // Solde réellement utilisable : somme des lots non expirés (les crédits expirés ne comptent plus).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    void (supabase as any)
+      .from("credit_grants")
+      .select("remaining, expires_at")
+      .eq("user_id", user.id)
+      .gt("remaining", 0)
+      .gt("expires_at", new Date().toISOString())
+      .then(({ data }: { data: { remaining: number; expires_at: string }[] | null }) => {
+        const rows = (data ?? []).slice().sort((a, b) => a.expires_at.localeCompare(b.expires_at));
+        setBalance(rows.reduce((sum, g) => sum + (g.remaining ?? 0), 0));
+        setNextExpiry(rows[0] ? { remaining: rows[0].remaining, expires_at: rows[0].expires_at } : null);
+      });
     void supabase
       .from("subscriptions")
       .select("plan_type, ends_at, is_active")
@@ -147,6 +155,12 @@ function TableauDeBordPage() {
               <p className="mt-2 text-5xl font-semibold tabular-nums tracking-tight">
                 {balance === null ? <span className="text-muted-foreground">…</span> : balance.toLocaleString("fr-FR")}
               </p>
+              {nextExpiry && (
+                <p className="mt-2 text-sm text-amber-300">
+                  {nextExpiry.remaining.toLocaleString("fr-FR")} crédits expirent le{" "}
+                  {new Date(nextExpiry.expires_at).toLocaleDateString("fr-FR")}
+                </p>
+              )}
             </div>
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/20 text-primary">
               <Wallet className="h-6 w-6" />

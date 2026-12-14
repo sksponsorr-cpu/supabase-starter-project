@@ -15,6 +15,7 @@ const SEARCH_ITEMS: SearchItem[] = [
   { label: "Galerie", href: "/galerie", keys: "galerie créations publiques" },
   { label: "Historique", href: "/history", keys: "historique anciennes générations" },
   { label: "Plus outils AI", href: "/outils-ai", keys: "outils ai plus outils" },
+  { label: "Agent Flash", href: "/agent-flash", keys: "agent flash pub motion design montage vidéo" },
   { label: "Tableau de bord", href: "/tableau-de-bord", keys: "tableau bord dépenses crédits coût" },
   { label: "Abonnement", action: "plans", keys: "abonnement forfait offre plans" },
   { label: "Parrainage", href: "/parrainage", keys: "parrainage parrain" },
@@ -58,6 +59,7 @@ export function Sidebar({ onOpenSettings, onOpenPlans }: { onOpenSettings: () =>
     { href: "/galerie", icon: Image, label: "Galerie" },
     { href: "/history", icon: Clock, label: "Historique" },
     { href: "/outils-ai", icon: LayoutDashboard, label: "Plus outils AI" },
+    { href: "/agent-flash", icon: Wand2, label: "Agent Flash" },
     { href: "/tableau-de-bord", icon: LayoutDashboard, label: "Tableau de bord" },
     { href: "/vendeur", icon: Store, label: "Espace vendeur" },
   ];

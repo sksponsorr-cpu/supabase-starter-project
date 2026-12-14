@@ -151,8 +151,8 @@ export async function checkGenerationAccess(
         return { ...base, allowed: false, code: "subscription_required", message: "Seedance est réservé aux abonnés. Avec votre compte gratuit, choisissez Veo 3.1 ou Grok Imagine." };
       }
     }
-    // Crédits gratuits du jour : 10 crédits, renouvelés chaque jour.
-    await supabaseAdmin.rpc("ensure_daily_free_credits", { p_user: userId, p_amount: 10 });
+    // Crédits d'essai : 5 crédits, accordés une seule fois, jamais renouvelés.
+    await supabaseAdmin.rpc("grant_trial_credits_once", { p_user: userId, p_amount: 5 });
     const { isPricedModel, generationCreditsFor } = await import("@/lib/creator-pricing");
     const resolution = opts?.resolution === "1080p" || opts?.resolution === "480p" ? opts!.resolution : "720p";
     const cost = mediaType === "video" && opts?.model && isPricedModel(opts!.model)
@@ -164,7 +164,7 @@ export async function checkGenerationAccess(
         ...base,
         allowed: false,
         code: "insufficient_credits",
-        message: `Crédits gratuits insuffisants : ${cost} requis, ${Number(spendable ?? 0)} disponibles aujourd'hui. Vos crédits se renouvellent demain, ou passez à une offre.`,
+        message: `Crédits d'essai épuisés : ${cost} requis, ${Number(spendable ?? 0)} disponibles. Choisissez une offre pour continuer à générer.`,
       };
     }
     // File d'attente gratuite : 2 générations en cours par compte, 3 en même temps sur la plateforme.

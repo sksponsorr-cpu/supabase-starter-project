@@ -1,3 +1,4 @@
+import { NewYearBanner } from "@/components/samflash/NewYearBanner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -225,6 +226,7 @@ function AppFeedInner() {
 
       <div className={`flex-1 transition-all flex flex-col overflow-x-hidden ${isCollapsed ? "md:pl-16" : "md:pl-60"}`}>
         <TrialGift visible={!!session} />
+        {session && <div className="mx-auto mt-4 w-full max-w-2xl px-4"><NewYearBanner /></div>}
         {session && <div className="fixed right-3 top-3 z-40"><NotificationBell /></div>}
         {session && <NotificationGate />}
 
@@ -314,7 +316,7 @@ function AppFeedInner() {
             : items.slice(0, visibleCount).map((g) => (
                 <div
                   key={g.id}
-                  className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-border bg-card/40 backdrop-blur-xl"
+                  className="creation-glass relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-2xl"
                 >
                   <button
                     type="button"

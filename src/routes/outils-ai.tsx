@@ -122,7 +122,7 @@ function ToolsPage() {
               </>
             );
             return (
-              <article key={tool.id} className="flex flex-col overflow-hidden rounded-3xl bg-white text-zinc-900 shadow-sm">
+              <article key={tool.id} className="flex flex-col overflow-hidden rounded-3xl glass text-foreground transition-transform duration-300 hover:-translate-y-1">
                 {open ? (
                   <OpenLink id={tool.id} className="flex flex-1 flex-col">
                     {body}
@@ -134,7 +134,7 @@ function ToolsPage() {
             );
           })}
 
-          <article className="flex flex-col overflow-hidden rounded-3xl bg-white text-zinc-900 shadow-sm">
+          <article className="flex flex-col overflow-hidden rounded-3xl glass text-foreground transition-transform duration-300 hover:-translate-y-1">
             <button type="button" onClick={() => setMcpOpen(true)} className="flex flex-1 flex-col text-left">
               <div className="flex h-36 items-center justify-center bg-zinc-100">
                 <span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-zinc-900 text-white">

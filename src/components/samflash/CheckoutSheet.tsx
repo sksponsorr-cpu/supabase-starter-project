@@ -1,37 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, CreditCard, Loader2, Smartphone, X, AlertTriangle } from "lucide-react";
-import {
-  listPaymentMethods,
-  quotePrice,
-  startPayment,
-  getOrderStatus,
-} from "@/lib/payments.functions";
-import {
-  SUPPORTED_COUNTRIES,
-  formatLocalAmount,
-  normalizeMobile,
-  operatorPrefixes,
-  getFlagEmoji,
-} from "@/lib/payments/countries";
-import { useAuth } from "@/hooks/useAuth";
+import { ArrowLeft, Check, Loader2, Smartphone, X, AlertTriangle, ExternalLink } from "lucide-react";
+import { listPaymentMethods, quotePrice, startPayment, getOrderStatus } from "@/lib/payments.functions";
+import { SUPPORTED_COUNTRIES, formatLocalAmount, getFlagEmoji, normalizeMobile, findCountry } from "@/lib/payments/countries";
 
-type Step = "mode" | "country" | "method" | "details" | "card" | "waiting" | "done" | "failed";
-
-type Method = {
-  code: string;
-  label: string;
-  mobileFormat: string | null;
-  length: number | null;
-  prefix: string | null;
+type Step = "country" | "method" | "manual" | "details" | "waiting" | "done" | "failed";
+type Method = { code: string; label: string; mobileFormat: string | null; length: number | null; prefix: string | null };
+type Quote = {
+  amountLocal: number; currency: string; discountPercent: number; discountEur: number; credits: number; baseEur: number;
 };
 
+const POLL_MS = 4000;
+const POLL_MAX = 90; // environ 6 minutes
+
+/**
+ * Paiement mobile money FlashPay : pays, opérateur, coordonnées, puis confirmation sur le téléphone.
+ * Le paiement n'est livré qu'une fois le statut « successful » vérifié côté serveur.
+ */
 export function CheckoutSheet({
   productId,
   productLabel,
   period = "monthly",
   credits,
-  promoCode,
   countryCode,
   onClose,
 }: {
@@ -43,507 +33,368 @@ export function CheckoutSheet({
   promoCode?: string | null;
   onClose: () => void;
 }) {
-  const { user, profile } = useAuth();
   const fetchMethods = useServerFn(listPaymentMethods);
   const fetchQuote = useServerFn(quotePrice);
   const pay = useServerFn(startPayment);
   const fetchStatus = useServerFn(getOrderStatus);
 
-  const [step, setStep] = useState<Step>("mode");
-  const [cardName, setCardName] = useState("");
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvv, setCardCvv] = useState("");
-  const [country, setCountry] = useState<string>(countryCode ?? "");
+  const initialCountry = countryCode && findCountry(countryCode) ? countryCode : "";
+  const [step, setStep] = useState<Step>(initialCountry ? "method" : "country");
+  const [country, setCountry] = useState(initialCountry);
   const [methods, setMethods] = useState<Method[]>([]);
+  const [loadingMethods, setLoadingMethods] = useState(false);
   const [method, setMethod] = useState<Method | null>(null);
+  const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
-  const [fullName, setFullName] = useState(profile?.full_name ?? "");
-  const email = profile?.email ?? user?.email ?? "";
-  const [paymentLink, setPaymentLink] = useState<string | null>(null);
-
-  const [quote, setQuote] = useState<{
-    amountLocal: number;
-    currency: string;
-    amountEur: number;
-    baseAmountLocal?: number;
-    feeLocal?: number;
-  } | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [transactionId, setTransactionId] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const pollRef = useRef<number | null>(null);
+  const [manualRef, setManualRef] = useState<string | null>(null);
+  const [delivered, setDelivered] = useState<number>(0);
+  const pollRef = useRef<number>(0);
 
-  const selectedCountry = useMemo(
-    () => SUPPORTED_COUNTRIES.find((c) => c.code === country) ?? null,
-    [country],
-  );
+  const countryInfo = useMemo(() => findCountry(country), [country]);
+  const normalized = useMemo(() => {
+    if (!countryInfo || !mobile.trim()) return null;
+    try {
+      return normalizeMobile(mobile, countryInfo);
+    } catch {
+      return null;
+    }
+  }, [mobile, countryInfo]);
 
-  const chooseCountry = useCallback(
-    async (code: string) => {
-      setCountry(code);
-      setError(null);
-      setBusy(true);
-      setStep("method");
+  // Prix et moyens de paiement quand le pays change
+  useEffect(() => {
+    if (!country) return;
+    let alive = true;
+    setQuoteError(null);
+    setQuote(null);
+    setLoadingMethods(true);
+    fetchQuote({ data: { productId, countryCode: country, period } })
+      .then((q) => {
+        if (!alive) return;
+        if (q.ok) setQuote(q as unknown as Quote);
+        else setQuoteError(q.message);
+      })
+      .catch(() => alive && setQuoteError("Prix indisponible pour le moment."));
+    fetchMethods({ data: { countryCode: country } })
+      .then((r) => {
+        if (!alive) return;
+        if (r.ok) setMethods(r.methods);
+        else setError(r.message);
+      })
+      .catch(() => alive && setError("Moyens de paiement indisponibles."))
+      .finally(() => alive && setLoadingMethods(false));
+    return () => {
+      alive = false;
+    };
+  }, [country, productId, period, fetchQuote, fetchMethods]);
+
+  // Suivi du statut après lancement du paiement
+  useEffect(() => {
+    if (step !== "waiting" || !transactionId) return;
+    let tries = 0;
+    const tick = async () => {
+      tries++;
       try {
-        const [m, q] = await Promise.all([
-          fetchMethods({ data: { countryCode: code } }),
-          fetchQuote({ data: { productId, countryCode: code, period, credits, promoCode: promoCode ?? undefined } }),
-        ]);
-        if (m.ok) setMethods(m.methods);
-        else setError(m.message);
-        if (q.ok)
-          setQuote({
-            amountLocal: q.amountLocal,
-            currency: q.currency,
-            amountEur: q.amountEur,
-            baseAmountLocal: q.baseAmountLocal,
-            feeLocal: q.feeLocal,
-          });
-        else setError((prev) => prev ?? q.message);
+        const r = await fetchStatus({ data: { transactionId } });
+        if (r.status === "paid") {
+          setDelivered(credits ?? quote?.credits ?? 0);
+          setStep("done");
+          return;
+        }
+        if (r.status === "failed" || r.status === "cancelled" || r.status === "expired") {
+          setError(r.status === "expired" ? "Le délai de confirmation est dépassé." : "Paiement non abouti.");
+          setStep("failed");
+          return;
+        }
       } catch {
-        setError("Impossible de charger les moyens de paiement.");
-      } finally {
-        setBusy(false);
+        // on réessaie
       }
-    },
-    [fetchMethods, fetchQuote, productId, period, credits, promoCode],
-  );
+      if (tries >= POLL_MAX) {
+        setError("Nous n'avons pas encore reçu la confirmation. Votre paiement sera pris en compte dès validation.");
+        setStep("failed");
+        return;
+      }
+      pollRef.current = window.setTimeout(tick, POLL_MS);
+    };
+    pollRef.current = window.setTimeout(tick, POLL_MS);
+    return () => window.clearTimeout(pollRef.current);
+  }, [step, transactionId, fetchStatus, credits, quote?.credits]);
 
-  /** Préfixes réels attendus pour l'opérateur choisi (ex. Airtel RDC : 99/97). */
-  const prefixes = useMemo(
-    () => (selectedCountry && method ? operatorPrefixes(selectedCountry.code, method.label) : null),
-    [selectedCountry, method],
-  );
-
-  const mobileValid = useMemo(() => {
-    if (!selectedCountry) return false;
-    const digits = normalizeMobile(mobile, selectedCountry).local;
-    if (digits.length < 8) return false;
-    if (method?.length && digits.length !== method.length) return false;
-    if (prefixes && prefixes.length > 0 && !prefixes.some((p) => digits.startsWith(p))) return false;
-    return true;
-  }, [mobile, method, prefixes, selectedCountry]);
-
-  const submit = useCallback(async () => {
-    if (!method || !selectedCountry) return;
+  async function submitDirect() {
+    if (!method || !name.trim() || !normalized) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await pay({
+      const r = await pay({
         data: {
           productId,
-          countryCode: selectedCountry.code,
-          paymentMethod: method.code,
-          mobile: mobile.replace(/\D/g, ""),
-          fullName: fullName.trim(),
+          countryCode: country,
           period,
-          credits,
-          promoCode: promoCode ?? undefined,
+          mode: "direct",
+          paymentMethod: method.code,
+          name: name.trim(),
+          mobile: normalized.international,
         },
       });
-      if (!res.ok) {
-        setError(res.message);
+      if (!r.ok) {
+        setError(r.message);
         return;
       }
-      setTransactionId(res.transactionId);
-      setPaymentLink(res.paymentLink);
+      setTransactionId(r.transactionId);
       setStep("waiting");
-      // Paiement direct (SasPay) : rien à ouvrir, le client valide sur son téléphone.
-      // Paiement Swychr : navigation directe, car une fenêtre ouverte après l'appel est bloquée sur mobile.
-      if (res.paymentLink) window.location.assign(res.paymentLink);
     } catch {
-      setError("Paiement impossible pour le moment.");
+      setError("Connexion impossible. Réessayez.");
     } finally {
       setBusy(false);
     }
-  }, [method, selectedCountry, pay, productId, mobile, fullName, credits, promoCode]);
+  }
 
-
-  useEffect(() => {
-    if (step !== "waiting" || !transactionId) return;
-    let stopped = false;
-
-    const tick = async () => {
-      try {
-        const res = await fetchStatus({ data: { transactionId } });
-        if (stopped || !res.ok) return;
-        setStatusMessage(res.order.provider_message ?? null);
-        if (res.order.status === "payee") {
-          const planLabel = (res.order as any).planLabel || productLabel;
-          setStep("done");
-          window.dispatchEvent(new CustomEvent("subscription-updated", { detail: { planLabel } }));
-          setTimeout(() => {
-            if (!stopped) onClose();
-          }, 1500);
-        } else if (res.order.status === "echouee") {
-          setError(res.order.error_message ?? res.order.provider_message ?? "Paiement refusé.");
-          setStep("failed");
-        }
-      } catch {
-        /* on réessaie au prochain cycle */
+  async function requestManual() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await pay({ data: { productId, countryCode: country, period, mode: "manual" } });
+      if (!r.ok) {
+        setError(r.message);
+        return;
       }
-    };
+      setManualRef(r.transactionId);
+    } catch {
+      setError("Connexion impossible. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-    void tick();
-    pollRef.current = window.setInterval(() => void tick(), 4000);
-    return () => {
-      stopped = true;
-      if (pollRef.current) window.clearInterval(pollRef.current);
-    };
-  }, [step, transactionId, fetchStatus]);
+  async function submitHosted() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await pay({ data: { productId, countryCode: country, period, mode: "hosted" } });
+      if (!r.ok) {
+        setError(r.message);
+        return;
+      }
+      if (r.checkoutUrl) window.location.href = r.checkoutUrl;
+      else setError("La page de paiement n'a pas pu être ouverte.");
+    } catch {
+      setError("Connexion impossible. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const back = () => {
+    setError(null);
+    if (step === "manual") setStep("country");
+    else if (step === "details") setStep("method");
+    else if (step === "method") setStep("country");
+    else if (step === "failed") setStep("details");
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-xl">
-      <header className="flex items-center gap-3 px-4 py-3">
-        {step !== "mode" && step !== "waiting" && step !== "done" ? (
-          <button
-            type="button"
-            aria-label="Retour"
-            onClick={() =>
-              setStep(
-                step === "details" ? "method" : step === "method" ? "country" : "mode",
-              )
-            }
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-        ) : (
-          <span className="h-9 w-9" />
-        )}
-        <div>
-          <p className="text-sm text-muted-foreground">Abonnement</p>
-          <h2 className="text-lg font-semibold">{productLabel}</h2>
-        </div>
-        <button
-          type="button"
-          aria-label="Fermer"
-          onClick={onClose}
-          className="ml-auto flex h-9 w-9 items-center justify-center rounded-full bg-secondary"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </header>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center">
+      <div className="ck-sheet relative w-full max-w-md overflow-hidden rounded-t-[28px] border border-emerald-400/20 bg-white/[0.06] p-6 shadow-[0_40px_90px_-40px_rgba(16,185,129,0.6)] backdrop-blur-2xl sm:rounded-[28px]">
+        <div className="ck-glow pointer-events-none absolute -top-24 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-emerald-400/25 blur-3xl" aria-hidden />
 
-      <div className="flex-1 overflow-y-auto px-4 pb-10">
-        {error && (
-          <p className="mb-4 flex items-start gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            {error}
-          </p>
-        )}
-
-        {step === "mode" && (
-          <>
-            <p className="mb-3 text-sm text-muted-foreground">Choisissez votre mode de paiement</p>
-            <ul className="space-y-2">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    setStep("country");
-                  }}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card/40 px-4 py-4 text-left"
-                >
-                  <Smartphone className="h-5 w-5 text-primary" />
-                  <span>
-                    <span className="block font-medium">Mobile Money</span>
-                    <span className="block text-xs text-muted-foreground">
-                      MTN, Orange, Wave… paiement en devise locale
-                    </span>
-                  </span>
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    setStep("card");
-                  }}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card/40 px-4 py-4 text-left"
-                >
-                  <CreditCard className="h-5 w-5 text-primary" />
-                  <span>
-                    <span className="block font-medium">Carte bancaire / Virement</span>
-                    <span className="block text-xs text-muted-foreground">
-                      Paiement direct en euros, sans conversion
-                    </span>
-                  </span>
-                </button>
-              </li>
-            </ul>
-          </>
-        )}
-
-        {step === "card" && (
-          <div className="space-y-4">
-            <p className="rounded-2xl border border-border bg-card/40 p-3 text-xs text-muted-foreground">
-              Le paiement par carte n'est pas encore actif : le prestataire reste à connecter.
-            </p>
-            <div>
-              <label htmlFor="cb-name" className="text-sm text-muted-foreground">
-                Nom du porteur
-              </label>
-              <input
-                id="cb-name"
-                value={cardName}
-                onChange={(e) => setCardName(e.target.value)}
-                className="mt-1 w-full rounded-2xl border border-border bg-card/40 px-4 py-3"
-                placeholder="Nom inscrit sur la carte"
-              />
-            </div>
-            <div>
-              <label htmlFor="cb-number" className="text-sm text-muted-foreground">
-                Numéro de carte
-              </label>
-              <input
-                id="cb-number"
-                inputMode="numeric"
-                value={cardNumber}
-                onChange={(e) => setCardNumber(e.target.value)}
-                className="mt-1 w-full rounded-2xl border border-border bg-card/40 px-4 py-3"
-                placeholder="1234 5678 9012 3456"
-              />
-            </div>
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label htmlFor="cb-exp" className="text-sm text-muted-foreground">
-                  Expiration
-                </label>
-                <input
-                  id="cb-exp"
-                  value={cardExpiry}
-                  onChange={(e) => setCardExpiry(e.target.value)}
-                  className="mt-1 w-full rounded-2xl border border-border bg-card/40 px-4 py-3"
-                  placeholder="MM/AA"
-                />
-              </div>
-              <div className="w-28">
-                <label htmlFor="cb-cvv" className="text-sm text-muted-foreground">
-                  CVV
-                </label>
-                <input
-                  id="cb-cvv"
-                  inputMode="numeric"
-                  value={cardCvv}
-                  onChange={(e) => setCardCvv(e.target.value)}
-                  className="mt-1 w-full rounded-2xl border border-border bg-card/40 px-4 py-3"
-                  placeholder="123"
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled
-              className="w-full rounded-full bg-foreground py-4 text-[17px] font-semibold text-background disabled:opacity-50"
-            >
-              Payer par carte (bientôt disponible)
+        <div className="relative z-10 flex items-center justify-between">
+          {step !== "country" && step !== "waiting" && step !== "done" ? (
+            <button type="button" onClick={back} aria-label="Retour" className="ck-btn rounded-full border border-white/10 p-2">
+              <ArrowLeft className="h-4 w-4" />
             </button>
+          ) : <span />}
+          <p className="text-xs uppercase tracking-[0.22em] text-emerald-300">{productLabel}</p>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="ck-btn rounded-full border border-white/10 p-2">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {quote && step !== "done" && (
+          <div className="relative z-10 mt-5 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.07] p-4 text-center">
+            <p className="text-3xl font-extrabold tracking-tight text-emerald-200">{formatLocalAmount(quote.amountLocal, quote.currency)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {quote.discountPercent > 0 ? `Réduction de ${quote.discountPercent} % appliquée · ` : ""}
+              {quote.credits.toLocaleString("fr-FR")} crédits
+            </p>
+          </div>
+        )}
+        {quoteError && <p className="relative z-10 mt-4 text-sm text-destructive">{quoteError}</p>}
+
+        {step === "country" && (
+          <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both]">
+            <h3 className="text-lg font-bold">Choisissez votre pays</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Le paiement se fait en monnaie locale, par mobile money.</p>
+            <div className="mt-4 grid max-h-[46vh] grid-cols-2 gap-2 overflow-y-auto pr-1">
+              {SUPPORTED_COUNTRIES.map((c, i) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  onClick={() => {
+                    setCountry(c.code);
+                    setStep(c.manual ? "manual" : "method");
+                  }}
+                  style={{ animationDelay: `${i * 22}ms` }}
+                  className="ck-tile animate-[ck-in_.5s_ease_both] rounded-2xl border border-white/10 bg-white/[0.05] p-3 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-emerald-400/10"
+                >
+                  <span className="text-xl">{getFlagEmoji(c.code)}</span>
+                  <p className="mt-1 text-sm font-semibold leading-tight">{c.name}</p>
+                  <p className="text-[11px] text-muted-foreground">{c.currency}</p>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
-        {step === "country" && (
-          <>
-            <p className="mb-3 text-sm text-muted-foreground">Sélectionnez votre pays</p>
-              <ul className="space-y-2">
-                {SUPPORTED_COUNTRIES.map((c) => (
-                  <li key={c.code}>
-                    <button
-                      type="button"
-                      onClick={() => void chooseCountry(c.code)}
-                      className="flex w-full items-center justify-between rounded-2xl border border-border/70 bg-card/50 px-4 py-3 text-left backdrop-blur-xl transition-all hover:bg-card/80 active:scale-[0.98]"
-                    >
-                      <span className="flex items-center gap-3 font-medium">
-                        <span className="text-xl leading-none">{getFlagEmoji(c.code)}</span>
-                        {c.name}
-                      </span>
-                      <span className="rounded-full bg-secondary/80 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                        {c.currency}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-          </>
-        )}
-
         {step === "method" && (
-          <>
-            {quote && (
-              <div className="mb-4 rounded-2xl border border-border bg-card/40 p-4">
-                <p className="text-sm text-muted-foreground">Montant à payer</p>
-                <p className="text-2xl font-semibold">
-                  {formatLocalAmount(quote.amountLocal, quote.currency)}
-                </p>
-              </div>
-            )}
-            <p className="mb-3 text-sm text-muted-foreground">Choisissez un moyen de paiement</p>
-            {busy && <Loader2 className="mx-auto mt-6 h-6 w-6 animate-spin text-muted-foreground" />}
-            <ul className="space-y-2">
-              {methods.map((m) => (
-                <li key={m.code}>
+          <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both]">
+            <h3 className="text-lg font-bold">{countryInfo ? `${getFlagEmoji(country)} ${countryInfo.name}` : ""}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Choisissez votre opérateur mobile money.</p>
+            {loadingMethods ? (
+              <div className="mt-8 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-emerald-300" /></div>
+            ) : (
+              <div className="mt-4 grid gap-2">
+                {methods.map((m, i) => (
                   <button
+                    key={m.code}
                     type="button"
                     onClick={() => {
                       setMethod(m);
                       setStep("details");
                     }}
-                    className="flex w-full items-center justify-between rounded-2xl border border-border bg-card/40 px-4 py-3 text-left"
+                    style={{ animationDelay: `${i * 60}ms` }}
+                    className="ck-tile flex animate-[ck-in_.5s_ease_both] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-emerald-400/10"
                   >
-                    <span>{m.label}</span>
+                    <span className="flex items-center gap-3 font-semibold"><Smartphone className="h-4 w-4 text-emerald-300" />{m.label}</span>
+                    <span className="text-emerald-300">›</span>
                   </button>
-                </li>
-              ))}
-            </ul>
-            {!busy && methods.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                Aucun moyen de paiement disponible pour ce pays.
-              </p>
+                ))}
+                {methods.length === 0 && !error && <p className="text-sm text-muted-foreground">Aucun opérateur disponible pour ce pays.</p>}
+              </div>
             )}
-          </>
+            <button
+              type="button"
+              onClick={submitHosted}
+              disabled={busy || !quote}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-3 text-sm font-semibold transition-colors hover:border-emerald-400/60 disabled:opacity-50"
+            >
+              <ExternalLink className="h-4 w-4" /> Payer sur la page sécurisée
+            </button>
+          </div>
+        )}
+
+        {step === "manual" && (
+          <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both] space-y-4">
+            <h3 className="text-lg font-bold">Paiement manuel · {countryInfo?.name}</h3>
+            <p className="text-sm text-muted-foreground">
+              Le paiement pour ce pays se fait manuellement. Demandez votre paiement au support : notre équipe vous transmet les instructions, puis active votre abonnement.
+            </p>
+            {manualRef ? (
+              <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-center">
+                <p className="text-xs text-muted-foreground">Votre référence</p>
+                <p className="mt-1 break-all font-mono text-lg font-bold text-emerald-200">{manualRef}</p>
+                <p className="mt-2 text-xs text-muted-foreground">Gardez cette référence et indiquez-la au support.</p>
+                <button
+                  type="button"
+                  onClick={() => window.location.assign(`/signaler?commande=${encodeURIComponent(manualRef)}`)}
+                  className="ck-btn mt-4 w-full rounded-full bg-emerald-400 py-3 text-sm font-bold text-black"
+                >
+                  Ouvrir le support
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={requestManual}
+                disabled={busy || !quote}
+                className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black disabled:opacity-50"
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Demander le paiement manuel
+              </button>
+            )}
+          </div>
         )}
 
         {step === "details" && (
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="ck-name" className="text-sm text-muted-foreground">
-                Nom complet
-              </label>
-              <input
-                id="ck-name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="mt-1 w-full rounded-2xl border border-border bg-card/40 px-4 py-3"
-                placeholder="Votre nom"
-              />
-            </div>
-            <p className="rounded-2xl border border-border bg-card/40 p-3 text-xs text-muted-foreground">
-              Le reçu sera envoyé à <span className="font-medium text-foreground">{email}</span>{" "}
-              (l'adresse de votre compte).
-            </p>
-            <div>
-              <label htmlFor="ck-mobile" className="text-sm text-muted-foreground">
-                Numéro {method?.label ? `(${method.label})` : ""}
-              </label>
-              <input
-                id="ck-mobile"
-                inputMode="numeric"
-                value={mobile}
-                onChange={(e) => setMobile(e.target.value)}
-                className="mt-1 w-full rounded-2xl border border-border bg-card/40 px-4 py-3"
-                placeholder="Votre numéro mobile"
-              />
-              {(method?.length || prefixes) && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {method?.length ? `Format attendu : ${method.length} chiffres` : ""}
-                  {prefixes && prefixes.length > 0
-                    ? `${method?.length ? ", " : ""}commence par ${prefixes.join(" ou ")}`
-                    : method?.prefix
-                      ? `, préfixe ${method.prefix}`
-                      : ""}
-                </p>
-              )}
-            </div>
-
-            {quote && (
-              <div className="space-y-1 rounded-2xl border border-border bg-card/40 p-4">
-                {quote.feeLocal != null && quote.feeLocal > 0 && (
-                  <>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Abonnement</span>
-                      <span>{formatLocalAmount(quote.baseAmountLocal ?? quote.amountLocal, quote.currency)}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Frais de paiement</span>
-                      <span>{formatLocalAmount(quote.feeLocal, quote.currency)}</span>
-                    </div>
-                  </>
-                )}
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Total</span>
-                  <span className="font-semibold">
-                    {formatLocalAmount(quote.amountLocal, quote.currency)}
-                  </span>
-                </div>
-              </div>
-            )}
-
+          <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both] space-y-4">
+            <h3 className="text-lg font-bold">Vos coordonnées</h3>
+            <p className="text-sm text-muted-foreground">{method?.label} · {countryInfo?.name}</p>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nom complet du payeur"
+              className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
+            />
+            <input
+              value={mobile}
+              onChange={(e) => setMobile(e.target.value)}
+              inputMode="tel"
+              placeholder={countryInfo ? `+${countryInfo.dial} numéro mobile` : "Numéro mobile"}
+              className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
+            />
+            {normalized && <p className="text-xs text-emerald-300">Numéro : {normalized.international}</p>}
             <button
               type="button"
-              disabled={busy || !mobileValid || fullName.trim().length < 2}
-              onClick={() => void submit()}
-              className="w-full rounded-full bg-foreground py-4 text-[17px] font-semibold text-background disabled:opacity-50"
+              onClick={submitDirect}
+              disabled={busy || !name.trim() || !normalized || !quote}
+              className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black transition-transform disabled:opacity-50"
             >
-              {busy ? "Envoi…" : "Payer maintenant"}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Payer {quote ? formatLocalAmount(quote.amountLocal, quote.currency) : ""}
             </button>
           </div>
         )}
 
         {step === "waiting" && (
-          <div className="flex flex-col items-center gap-4 py-20 text-center">
-            <Loader2 className="h-10 w-10 animate-spin text-primary" />
-            <p className="text-lg font-semibold">Paiement en attente</p>
-            <p className="max-w-xs text-sm text-muted-foreground">
-              {paymentLink
-                ? "Confirmez d’abord sur la page de paiement qui vient de s’ouvrir, puis validez la demande reçue sur votre téléphone."
-                : "Valide la demande de paiement reçue sur ton téléphone. Ton abonnement s’activera automatiquement."}
-            </p>
-            {statusMessage && <p className="text-xs text-muted-foreground">{statusMessage}</p>}
-            {paymentLink && (
-              <a
-                href={paymentLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 rounded-full bg-foreground px-6 py-3 text-sm font-semibold text-background"
-              >
-                Ouvrir la page de paiement
-              </a>
-            )}
+          <div className="relative z-10 mt-8 flex flex-col items-center gap-4 text-center animate-[ck-in_.5s_ease_both]">
+            <div className="ck-pulse flex h-20 w-20 items-center justify-center rounded-full bg-emerald-400/15">
+              <Smartphone className="h-9 w-9 text-emerald-300" />
+            </div>
+            <h3 className="text-lg font-bold">Validez sur votre téléphone</h3>
+            <p className="max-w-xs text-sm text-muted-foreground">Confirmez la demande de paiement envoyée par votre opérateur. Nous vérifions automatiquement.</p>
+            <Loader2 className="h-5 w-5 animate-spin text-emerald-300" />
           </div>
         )}
 
         {step === "done" && (
-          <div className="flex flex-col items-center gap-4 py-20 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/20">
-              <Check className="h-7 w-7 text-primary" />
-            </span>
-            <p className="text-lg font-semibold">Paiement confirmé</p>
-            <p className="text-sm text-muted-foreground">Votre abonnement {productLabel} est actif.</p>
-            <button
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(
-                  new CustomEvent("subscription-updated", { detail: { planLabel: productLabel } }),
-                );
-                onClose();
-              }}
-              className="mt-2 rounded-full bg-foreground px-6 py-3 font-semibold text-background"
-            >
-              Continuer
-            </button>
+          <div className="relative z-10 mt-8 flex flex-col items-center gap-4 text-center animate-[ck-in_.5s_ease_both]">
+            <div className="ck-pop flex h-20 w-20 items-center justify-center rounded-full bg-emerald-400 text-black">
+              <Check className="h-10 w-10" />
+            </div>
+            <h3 className="text-xl font-extrabold">Paiement confirmé</h3>
+            <p className="text-sm text-muted-foreground">{delivered.toLocaleString("fr-FR")} crédits ajoutés à votre compte.</p>
+            <button type="button" onClick={onClose} className="mt-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-black">Continuer</button>
           </div>
         )}
 
         {step === "failed" && (
-          <div className="flex flex-col items-center gap-4 py-20 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-destructive/20">
-              <X className="h-7 w-7 text-destructive" />
-            </span>
-            <p className="text-lg font-semibold">Paiement échoué</p>
-            <button
-              type="button"
-              onClick={() => setStep("details")}
-              className="mt-2 rounded-full bg-foreground px-6 py-3 font-semibold text-background"
-            >
-              Réessayer
-            </button>
+          <div className="relative z-10 mt-8 flex flex-col items-center gap-4 text-center animate-[ck-in_.5s_ease_both]">
+            <AlertTriangle className="h-10 w-10 text-amber-300" />
+            <p className="text-sm">{error ?? "Paiement non abouti."}</p>
+            <button type="button" onClick={() => { setStep("details"); setError(null); }} className="rounded-full border border-white/15 px-6 py-3 text-sm font-semibold">Réessayer</button>
           </div>
         )}
+
+        {error && step !== "failed" && <p className="relative z-10 mt-4 text-center text-sm text-destructive">{error}</p>}
       </div>
+
+      <style>{`
+        @keyframes ck-in { from { opacity: 0; transform: translateY(14px) scale(.98); filter: blur(6px) } to { opacity: 1; transform: none; filter: blur(0) } }
+        @keyframes ck-glow { 0%,100% { transform: translate(-50%,0) scale(1) } 50% { transform: translate(-50%,8px) scale(1.12) } }
+        @keyframes ck-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(52,211,153,.5) } 70% { box-shadow: 0 0 0 26px rgba(52,211,153,0) } }
+        @keyframes ck-pop { 0% { transform: scale(.4); opacity: 0 } 70% { transform: scale(1.12) } 100% { transform: scale(1); opacity: 1 } }
+        .ck-glow { animation: ck-glow 6s ease-in-out infinite }
+        .ck-pulse { animation: ck-pulse 1.8s ease-out infinite }
+        .ck-pop { animation: ck-pop .6s cubic-bezier(.2,.8,.2,1) both }
+        .ck-btn { transition: transform .2s, filter .2s }
+        .ck-btn:hover { filter: brightness(1.08) }
+        .ck-btn:active { transform: scale(.97) }
+        @media (prefers-reduced-motion: reduce) { .ck-glow, .ck-pulse, .ck-pop, .ck-tile { animation: none !important } }
+      `}</style>
     </div>
   );
 }

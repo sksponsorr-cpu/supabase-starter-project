@@ -1,3 +1,4 @@
+import { PROMO_BANNER } from "@/lib/promo-banner";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { submitReview } from "@/lib/feedback.functions";
@@ -342,7 +343,8 @@ export function PlansSheet({ onClose, initialPlan, detailOnly = false }: { onClo
     // Pas d'affichage en euros avant le devis : on attend le montant dans la devise du pays.
     const q = planQuotes[dbId];
     if (!q) return "Chargement du prix…";
-    return `${formatLocalAmount(Math.round(q.amountLocal / 1.025), q.currency)} / ${period === "yearly" ? "an" : "mois"}`;
+    const base = `${formatLocalAmount(Math.round(q.amountLocal / 1.025), q.currency)} / ${period === "yearly" ? "an" : "mois"}`;
+    return q.discountPercent > 0 ? `${base} · -${q.discountPercent} %` : base;
   };
 
   // Devis des trois offres, pour afficher leur prix exact sur les cartes.
@@ -584,7 +586,7 @@ export function PlansSheet({ onClose, initialPlan, detailOnly = false }: { onClo
               id: "essai",
               name: "Gratuit",
               priceLabel: "0 FCFA",
-              creditsLabel: "10 crédits par jour, renouvelés chaque jour",
+              creditsLabel: "5 crédits offerts une seule fois",
               features: [
                 "Vidéos de 6 secondes maximum",
                 "Veo 3.1 : 8 crédits par vidéo",
@@ -614,6 +616,15 @@ export function PlansSheet({ onClose, initialPlan, detailOnly = false }: { onClo
         </div>
         )}
 
+        {PROMO_BANNER.enabled && (
+          <div className="glass relative mb-4 flex items-center justify-between gap-3 overflow-hidden rounded-2xl px-4 py-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300">{PROMO_BANNER.tag}</p>
+              <p className="text-sm font-semibold">{PROMO_BANNER.title}</p>
+            </div>
+            <span className="rounded-xl bg-amber-300 px-3 py-1.5 text-lg font-black text-black">-{PROMO_BANNER.percent}%</span>
+          </div>
+        )}
         {yearlyAvailable && (
           <div className="relative mx-auto mt-4 flex w-full max-w-[16rem] rounded-full border border-border bg-secondary/40 p-1 backdrop-blur-xl">
             <div
@@ -840,6 +851,15 @@ export function PlansSheet({ onClose, initialPlan, detailOnly = false }: { onClo
           )}
           {promoError && <p className="text-sm text-destructive">{promoError}</p>}
         </div>
+
+        {/* Informations du cycle choisi : elles changent avec le mensuel ou l'annuel */}
+        {price && plan.id !== "custom" && (
+          <div className="glass mt-4 rounded-2xl p-4 text-sm text-muted-foreground">
+            {yearly
+              ? `Paiement unique pour 12 mois · ${baseCredits.toLocaleString("fr-FR")} crédits par mois · économie sur l'année`
+              : `Renouvelé chaque mois · ${baseCredits.toLocaleString("fr-FR")} crédits inclus · résiliable à tout moment`}
+          </div>
+        )}
 
         {/* Prix total */}
         <div className="mt-4 text-center">

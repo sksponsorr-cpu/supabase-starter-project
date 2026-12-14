@@ -26,7 +26,7 @@ const TEMPLATES = [
     label: "Ressources",
     title: "Nouvelles ressources",
     body: "Des formations, des prompts et les dernières tendances des niches virales sont en ligne.",
-    url: "/ressources",
+    url: "/",
   },
 ];
 

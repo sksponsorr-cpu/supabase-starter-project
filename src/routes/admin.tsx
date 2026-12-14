@@ -38,8 +38,7 @@ import {
  Mail,
  PlusCircle,
  Send,
- Megaphone,
-} from "lucide-react";
+ Megaphone, Wand2 } from "lucide-react";
 import { listOnboardingResponses, type OnboardingReport } from "@/lib/onboarding.functions";
 import { SOURCE_LABELS } from "@/components/samflash/OnboardingSurvey";
 import {
@@ -116,6 +115,11 @@ import { AdminVoicePanel } from "@/components/samflash/AdminVoicePanel";
 import { Loader2 as GenLoader } from "lucide-react";
 import { ImageIcon as GenerationIcon } from "lucide-react";
 import { AdminFreeCreditsPanel } from "@/components/samflash/AdminFreeCreditsPanel";
+import { AdminAnnouncementPanel } from "@/components/samflash/AdminAnnouncementPanel";
+import { AdminDiscountPanel } from "@/components/samflash/AdminDiscountPanel";
+import { AdminManualOrdersPanel } from "@/components/samflash/AdminManualOrdersPanel";
+import { AdminActivatePlanPanel } from "@/components/samflash/AdminActivatePlanPanel";
+import { AdminAgentSkillsPanel } from "@/components/samflash/AdminAgentSkillsPanel";
 import { AdminModelSwitchesPanel } from "@/components/samflash/AdminModelSwitchesPanel";
 import { AdminNotificationsPanel } from "@/components/samflash/AdminNotificationsPanel";
 import { AdminFreeVideoPanel } from "@/components/samflash/AdminFreeVideoPanel";
@@ -697,6 +701,11 @@ function AdminPage() {
   { id: "publication", label: "Publication", icon: MaintenanceIcon, show: isAdmin },
   { id: "generation", label: "Génération", icon: GenerationIcon, show: isAdmin },
   { id: "credits_gratuits", label: "Crédits gratuits", icon: MaintenanceIcon, show: isAdmin },
+  { id: "annonces", label: "Annonces e-mail", icon: Megaphone, show: isAdmin },
+  { id: "reductions", label: "Réductions", icon: Tag, show: isAdmin },
+  { id: "paiements_manuels", label: "Paiements manuels", icon: Wallet, show: isAdmin },
+  { id: "activer_forfait", label: "Activer un forfait", icon: Crown, show: isAdmin },
+  { id: "skills_agent", label: "Skills Agent Flash", icon: Wand2, show: isAdmin },
   { id: "modeles", label: "Modèles", icon: MaintenanceIcon, show: isAdmin },
   { id: "notifications", label: "Notifications", icon: MaintenanceIcon, show: isAdmin },
   { id: "promos", label: "Codes promo", icon: Tag, show: isAdmin },
@@ -759,12 +768,6 @@ function AdminPage() {
      >
       <RefreshCw className="h-4 w-4" />
      </button>
-     <Link
-      to="/admin-challenge"
-      className="rounded-full bg-secondary px-3.5 py-2 text-xs font-medium transition-transform active:scale-95"
-     >
-      Challenge
-     </Link>
     </div>
    </header>
 
@@ -1916,6 +1919,11 @@ function AdminPage() {
       {active === "generation" && isAdmin && <AdminGenerationPanel />}
       {active === "generation" && isAdmin && <AdminVoicePanel />}
       {active === "credits_gratuits" && isAdmin && <AdminFreeCreditsPanel />}
+      {active === "annonces" && isAdmin && <AdminAnnouncementPanel />}
+      {active === "reductions" && isAdmin && <AdminDiscountPanel />}
+      {active === "paiements_manuels" && isAdmin && <AdminManualOrdersPanel />}
+      {active === "activer_forfait" && isAdmin && <AdminActivatePlanPanel />}
+      {active === "skills_agent" && isAdmin && <AdminAgentSkillsPanel />}
       {active === "credits_gratuits" && isAdmin && <AdminFreeVideoPanel />}
       {active === "modeles" && isAdmin && <AdminModelSwitchesPanel />}
       {active === "notifications" && isAdmin && <AdminNotificationsPanel />}
