@@ -44,11 +44,15 @@ export async function convertFromEur(
     if (rates) cache = { rates, fetchedAt: Date.now() };
   }
 
-  if (!cache) {
+  // Repli : le franc CFA (XAF et XOF) est fixé à 655,957 pour 1 euro. Les prix restent donc disponibles
+  // même si le service de taux ne répond pas.
+  const PEG: Record<string, number> = { XAF: 655.957, XOF: 655.957 };
+  const code = currency.toUpperCase();
+  if (!cache && PEG[code] === undefined) {
     return { ok: false, message: "Taux de change indisponible pour le moment." };
   }
 
-  const rate = cache.rates[currency.toUpperCase()];
+  const rate = cache?.rates[code] ?? PEG[code];
   if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0) {
     return { ok: false, message: `Taux de change introuvable pour ${currency}.` };
   }

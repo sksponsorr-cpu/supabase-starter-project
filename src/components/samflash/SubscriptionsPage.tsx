@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Globe2, Sparkles } from "lucide-react";
 import { listPrices, quotePrice, type PriceRow } from "@/lib/payments.functions";
@@ -7,25 +7,24 @@ import { PROMO_BANNER } from "@/lib/promo-banner";
 import { CheckoutSheet } from "@/components/samflash/CheckoutSheet";
 
 type Period = "monthly" | "yearly";
-type Quote = {
-  amountLocal: number; currency: string; discountPercent: number; discountEur: number; credits: number;
-};
+type Quote = { amountLocal: number; currency: string; discountPercent: number; discountEur: number; credits: number };
 
-/** Points forts par offre (identifiant product_prices). Tout le reste vient de la base. */
+/** Points forts par offre (identifiant product_prices). Le reste vient de la base. */
 const FEATURES: Record<string, string[]> = {
   base: ["Veo 3.1 toute durée, 720p", "Grok Imagine inclus", "Clonage vidéo"],
   plus: ["Tous les modèles, dont Seedance", "Export 1080p", "Priorité de génération"],
 };
 
-const ACCENTS = [
-  { ring: "border-sky-400/60", glow: "from-sky-500/35 to-sky-500/5", btn: "bg-sky-400 text-black", text: "text-sky-300" },
-  { ring: "border-pink-400/60", glow: "from-pink-500/35 to-pink-500/5", btn: "bg-pink-400 text-black", text: "text-pink-300" },
-  { ring: "border-yellow-300/70", glow: "from-yellow-300/90 to-yellow-200/60", btn: "bg-black text-yellow-300", text: "text-yellow-200", hot: true },
+/** Couleurs des cartes, dans l'ordre des offres (la première est bleue, la deuxième verte, la troisième jaune). */
+const TEINTES = [
+  { carte: "bg-[#14233a]", titre: "text-sky-300", bouton: "bg-white text-black" },
+  { carte: "bg-[#c8f04a]", titre: "text-[#11170a]", bouton: "bg-white text-black" },
+  { carte: "bg-[#1f1530]", titre: "text-pink-300", bouton: "bg-white text-black" },
 ];
 
 /**
- * Page d'abonnement complète : bannière promo, bascule mensuel/annuel, cartes défilantes,
- * informations propres à chaque cycle, tableau de comparaison. Prix et réductions viennent de la base.
+ * Page des offres façon Higgsfield : bascule mensuel/annuel, cartes défilantes colorées,
+ * tableau de comparaison. Les prix viennent de la base et sont convertis dans la devise du pays.
  */
 export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
   const fetchPrices = useServerFn(listPrices);
@@ -34,222 +33,205 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
   const [country, setCountry] = useState<string>("CM");
   const [period, setPeriod] = useState<Period>("monthly");
   const [quotes, setQuotes] = useState<Record<string, Quote | null>>({});
-  const [loading, setLoading] = useState(true);
+  const [raisons, setRaisons] = useState<Record<string, string>>({});
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<string | null>(initialPlan ?? null);
-  const [active, setActive] = useState(0);
-  const track = useRef<HTMLDivElement>(null);
+  const [actif, setActif] = useState(0);
+  const piste = useRef<HTMLDivElement>(null);
 
-  const countryInfo = useMemo(() => findCountry(country), [country]);
-  const isManual = !!countryInfo?.manual;
+  const pays = findCountry(country);
+  const manuel = !!pays?.manual;
 
   useEffect(() => {
-    fetchPrices({}).then((r) => setRows(r)).catch(() => setRows([])).finally(() => setLoading(false));
+    setChargement(true);
+    setErreur(null);
+    fetchPrices({})
+      .then((r) => setRows(r))
+      .catch(() => setErreur("Impossible de charger les offres pour le moment."))
+      .finally(() => setChargement(false));
   }, [fetchPrices]);
 
   useEffect(() => {
-    let alive = true;
+    let vivant = true;
     setQuotes({});
+    setRaisons({});
     Promise.all(
       rows.map((r) =>
         fetchQuote({ data: { productId: r.id, countryCode: country, period } })
-          .then((q) => [r.id, q.ok ? (q as unknown as Quote) : null] as const)
-          .catch(() => [r.id, null] as const),
+          .then((q) => [r.id, q.ok ? (q as unknown as Quote) : null, q.ok ? "" : q.message] as const)
+          .catch(() => [r.id, null, "Prix indisponible pour le moment."] as const),
       ),
-    ).then((pairs) => {
-      if (alive) setQuotes(Object.fromEntries(pairs));
+    ).then((paires) => {
+      if (!vivant) return;
+      setQuotes(Object.fromEntries(paires.map(([id, q]) => [id, q])));
+      setRaisons(Object.fromEntries(paires.map(([id, , m]) => [id, m])));
     });
     return () => {
-      alive = false;
+      vivant = false;
     };
   }, [rows, country, period, fetchQuote]);
 
-  const onScroll = () => {
-    const el = track.current;
+  const surScroll = () => {
+    const el = piste.current;
     if (!el || !el.children[1]) return;
-    const step = (el.children[1] as HTMLElement).offsetLeft - (el.children[0] as HTMLElement).offsetLeft;
-    setActive(Math.round(el.scrollLeft / step));
+    const pas = (el.children[1] as HTMLElement).offsetLeft - (el.children[0] as HTMLElement).offsetLeft;
+    setActif(Math.round(el.scrollLeft / pas));
   };
 
-  const highlightId = rows.length > 1 ? rows[1].id : rows[0]?.id;
-
   return (
-    <div className="sp-root relative min-h-screen overflow-hidden bg-[#03050c] text-white">
-      <div className="sp-aurora pointer-events-none fixed inset-0 -z-0" aria-hidden />
-      <main className="relative z-10 mx-auto max-w-md px-5 pb-24 pt-6">
-        {/* Bannière promo (texte et réduction : src/lib/promo-banner.ts) */}
+    <div className="min-h-screen bg-[#05060b] text-white">
+      <main className="mx-auto max-w-md px-4 pb-24 pt-6">
         {PROMO_BANNER.enabled && (
-          <section className="sp-promo relative mb-6 flex items-center justify-between gap-3 overflow-hidden rounded-[26px] border border-white/15 px-5 py-4 backdrop-blur-2xl">
-            <div className="sp-sweep pointer-events-none absolute inset-0" aria-hidden />
-            <div className="relative">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-yellow-200">{PROMO_BANNER.tag}</p>
-              <p className="mt-1 text-sm font-semibold">{PROMO_BANNER.title}</p>
-            </div>
-            <span className="relative rounded-2xl bg-yellow-300 px-3 py-2 text-xl font-black text-black sp-pulse">-{PROMO_BANNER.percent}%</span>
-          </section>
+          <p className="text-center text-sm font-semibold text-white/80">
+            {PROMO_BANNER.title} <span className="font-black text-[#c8f04a]">jusqu'à -{PROMO_BANNER.percent}%</span>
+          </p>
         )}
 
-        <h1 className="text-center text-[28px] font-extrabold leading-tight tracking-tight">
-          Tous les outils IA dans un seul <span className="bg-gradient-to-r from-sky-300 via-pink-300 to-yellow-200 bg-clip-text text-transparent">abonnement</span>
+        <h1 className="mt-3 text-center text-[30px] font-extrabold leading-tight">
+          Tous les outils IA dans un seul abonnement
         </h1>
 
-        {/* Pays : les prix se calculent dans la devise choisie */}
-        <label className="mt-5 flex items-center gap-3 rounded-2xl border border-white/12 bg-white/[0.05] px-4 py-3 backdrop-blur-xl">
-          <Globe2 className="h-4 w-4 text-sky-300" />
-          <select
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            className="w-full bg-transparent text-sm outline-none"
-          >
+        <label className="mt-5 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+          <Globe2 className="h-4 w-4 text-white/60" />
+          <select value={country} onChange={(e) => setCountry(e.target.value)} className="w-full bg-transparent text-sm outline-none">
             {SUPPORTED_COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code} className="bg-[#0b0f1e]">
+              <option key={c.code} value={c.code} className="bg-[#0b0d16]">
                 {getFlagEmoji(c.code)} {c.name} · {c.currency}{c.manual ? " (paiement manuel)" : ""}
               </option>
             ))}
           </select>
         </label>
 
-        {/* Bascule mensuel / annuel */}
-        <div className="relative mx-auto mt-6 grid max-w-[340px] grid-cols-2 rounded-full border border-white/12 bg-white/[0.05] p-1.5 backdrop-blur-xl">
-          <span
-            className={`absolute bottom-1.5 top-1.5 left-1.5 w-[calc(50%-6px)] rounded-full bg-gradient-to-r from-sky-500 to-pink-500 transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] ${period === "yearly" ? "translate-x-full" : ""}`}
-          />
+        <div className="mx-auto mt-6 grid max-w-[340px] grid-cols-2 rounded-full border border-white/10 bg-white/[0.04] p-1">
           {(["monthly", "yearly"] as Period[]).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => setPeriod(p)}
-              className={`relative z-10 flex items-center justify-center gap-2 rounded-full py-2.5 text-sm font-bold transition-colors ${period === p ? "text-white" : "text-white/55"}`}
+              className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-sm font-bold transition-colors ${period === p ? "bg-white text-black" : "text-white/60"}`}
             >
               {p === "monthly" ? "Mensuel" : "Annuel"}
-              {p === "yearly" && <span className="rounded-md bg-yellow-300 px-1.5 py-0.5 text-[10px] font-black text-black">-70%</span>}
+              {p === "yearly" && PROMO_BANNER.enabled && (
+                <span className="rounded-md bg-[#ff2d55] px-1.5 py-0.5 text-[10px] font-black text-white">-{PROMO_BANNER.percent}%</span>
+              )}
             </button>
           ))}
         </div>
 
-        {/* Cartes des offres */}
-        {loading ? (
-          <div aria-busy="true" aria-label="Chargement des offres" className="mt-7 flex min-h-[440px] justify-center gap-4 overflow-hidden"><div className="h-[420px] w-[min(82vw,320px)] shrink-0 animate-pulse rounded-3xl bg-white/5" /><div className="hidden h-[420px] w-[min(82vw,320px)] shrink-0 animate-pulse rounded-3xl bg-white/5 sm:block" /></div>
-        ) : (
-          <>
-            <div
-              ref={track}
-              onScroll={onScroll}
-              className="sp-track mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {rows.map((r, i) => {
-                const q = quotes[r.id];
-                const accent = ACCENTS[Math.min(i, ACCENTS.length - 1)];
-                const hot = r.id === highlightId;
-                const features = FEATURES[r.id] ?? ["Tous les outils IA", "Crédits renouvelés chaque mois"];
-                return (
-                  <article
-                    key={r.id}
-                    style={{ animationDelay: `${i * 90}ms` }}
-                    className={`sp-card relative w-[82%] shrink-0 snap-center rounded-[30px] border p-6 backdrop-blur-2xl transition-transform duration-500 hover:-translate-y-1 ${accent.ring} ${hot ? "bg-gradient-to-b " + accent.glow + " text-[#15120a]" : "bg-white/[0.05]"}`}
-                  >
-                    {hot && (
-                      <span className="absolute -top-3 right-5 rounded-full bg-[#0b0d16] px-3 py-1 text-[11px] font-bold text-yellow-300 ring-1 ring-yellow-300/50">
-                        <Sparkles className="mr-1 inline h-3 w-3" />Le plus populaire
-                      </span>
-                    )}
-                    <p className={`text-lg font-extrabold ${hot ? "text-[#15120a]" : accent.text}`}>{r.label}</p>
-                    <p className={`mt-1 text-xs ${hot ? "text-[#2b2508]" : "text-white/55"}`}>
-                      {r.tier === "pro" ? "Pour les créateurs" : "Pour créer chaque jour"}
-                    </p>
-
-                    <div className="mt-5 min-h-[64px]">
-                      {q ? (
-                        <>
-                          {q.discountPercent > 0 && (
-                            <span className={`mb-1 inline-block rounded-md px-2 py-0.5 text-[11px] font-black ${hot ? "bg-[#111] text-yellow-300" : "bg-yellow-300 text-black"}`}>
-                              -{q.discountPercent} %
-                            </span>
-                          )}
-                          <p className={`text-[30px] font-black tracking-tight ${hot ? "text-[#15120a]" : "text-white"}`}>
-                            {formatLocalAmount(q.amountLocal, q.currency)}
-                            <span className={`ml-1 text-sm font-medium ${hot ? "text-[#2b2508]" : "text-white/55"}`}>{period === "yearly" ? "/ an" : "/ mois"}</span>
-                          </p>
-                        </>
-                      ) : (
-                        <p className={`text-sm ${hot ? "text-[#2b2508]" : "text-white/55"}`}>{isManual ? "Prix sur demande" : "Prix indisponible"}</p>
+        {/* Cartes : hauteur fixe dès le départ, donc rien ne bouge au chargement */}
+        <div className="mt-7 min-h-[430px]">
+          {chargement ? (
+            <div aria-busy="true" className="flex gap-4 overflow-hidden">
+              <div className="h-[420px] w-[82%] shrink-0 animate-pulse rounded-[28px] bg-white/[0.06]" />
+              <div className="h-[420px] w-[82%] shrink-0 animate-pulse rounded-[28px] bg-white/[0.06]" />
+            </div>
+          ) : erreur ? (
+            <div className="rounded-3xl border border-white/10 p-6 text-center text-sm text-white/70">
+              <p>{erreur}</p>
+              <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-full bg-white px-5 py-2 font-bold text-black">Réessayer</button>
+            </div>
+          ) : rows.length === 0 ? (
+            <p className="text-center text-sm text-white/60">Aucune offre n'est disponible pour le moment.</p>
+          ) : (
+            <>
+              <div ref={piste} onScroll={surScroll} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {rows.map((r, i) => {
+                  const q = quotes[r.id];
+                  const t = TEINTES[Math.min(i, TEINTES.length - 1)] ?? TEINTES[0]!;
+                  const sombre = i !== 1;
+                  const texte = sombre ? "text-white" : "text-[#11170a]";
+                  const doux = sombre ? "text-white/60" : "text-[#11170a]/70";
+                  const points = FEATURES[r.id] ?? ["Tous les outils IA", "Crédits renouvelés chaque mois"];
+                  return (
+                    <article key={r.id} className={`relative w-[82%] shrink-0 snap-center overflow-hidden rounded-[28px] p-6 ${t.carte} ${texte}`}>
+                      {i === 1 && (
+                        <span className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-white/25 px-3 py-1 text-[11px] font-bold text-[#11170a]">
+                          <Sparkles className="h-3 w-3" />Most popular
+                        </span>
                       )}
-                    </div>
+                      <p className={`text-2xl font-extrabold ${i === 1 ? "text-[#11170a]" : t.titre}`}>{r.label}</p>
+                      <p className={`mt-1 text-sm ${doux}`}>{r.tier === "pro" ? "Pour les créateurs" : "Pour créer chaque jour"}</p>
 
-                    <p className={`mt-2 text-sm font-semibold ${hot ? "text-[#15120a]" : accent.text}`}>
-                      {q ? `${q.credits.toLocaleString("fr-FR")} crédits inclus` : ""}
-                    </p>
+                      <div className="mt-6 min-h-[64px]">
+                        {q ? (
+                          <p className="text-[34px] font-black tracking-tight">
+                            {formatLocalAmount(q.amountLocal, q.currency)}
+                            <span className={`ml-1 text-sm font-medium ${doux}`}>/ {period === "yearly" ? "an" : "mois"}</span>
+                          </p>
+                        ) : (
+                          <p className={`text-sm ${doux}`}>{manuel ? "Prix sur demande" : raisons[r.id] || "Prix en cours de calcul…"}</p>
+                        )}
+                      </div>
 
-                    <ul className="mt-5 space-y-2.5">
-                      {features.map((f) => (
-                        <li key={f} className={`flex items-start gap-2 text-sm ${hot ? "text-[#2b2508]" : "text-white/80"}`}>
-                          <Check className={`mt-0.5 h-4 w-4 shrink-0 ${hot ? "text-[#7a5e00]" : accent.text}`} />
-                          {f}
-                        </li>
-                      ))}
-                    </ul>
+                      <button
+                        type="button"
+                        onClick={() => setCheckout(r.id)}
+                        disabled={!q && !manuel}
+                        className={`mt-4 w-full rounded-full py-3 text-sm font-extrabold transition-transform active:scale-[.97] disabled:opacity-50 ${t.bouton}`}
+                      >
+                        {manuel ? "Demander le paiement manuel" : `Choisir ${r.label}`}
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setCheckout(r.id)}
-                      disabled={!q && !isManual}
-                      className={`mt-6 w-full rounded-full py-3.5 text-sm font-extrabold transition-transform active:scale-[.97] disabled:opacity-50 ${hot ? "bg-[#111] text-white" : accent.btn}`}
-                    >
-                      {isManual ? "Demander le paiement manuel" : `Choisir ${r.label}`}
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-
-            <div className="mt-3 flex justify-center gap-2">
-              {rows.map((r, i) => (
-                <span key={r.id} className={`h-1.5 rounded-full transition-all duration-300 ${i === active ? "w-6 bg-sky-400" : "w-1.5 bg-white/25"}`} />
-              ))}
-            </div>
-
-            {/* Informations propres au cycle choisi : elles changent avec le mensuel ou l'annuel */}
-            <div key={period} className="sp-info mt-6 rounded-3xl border border-white/12 bg-white/[0.05] p-5 text-sm text-white/75 backdrop-blur-xl">
-              {period === "yearly" ? (
-                <>
-                  <p className="font-bold text-yellow-200">Annuel</p>
-                  <p className="mt-1">Paiement unique pour 12 mois. Les crédits du mois sont crédités chaque mois sur la durée de l'offre.</p>
-                </>
-              ) : (
-                <>
-                  <p className="font-bold text-sky-300">Mensuel</p>
-                  <p className="mt-1">Renouvelé chaque mois. Résiliable à tout moment depuis votre compte.</p>
-                </>
-              )}
-              {isManual && <p className="mt-3 text-yellow-200">Pour {countryInfo?.name}, le paiement est manuel : demandez-le au support.</p>}
-            </div>
-
-            {/* Tableau de comparaison */}
-            <section className="mt-6 overflow-hidden rounded-3xl border border-white/12 bg-white/[0.04] backdrop-blur-xl">
-              <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-2 border-b border-white/10 px-4 py-3 text-xs font-bold text-white/60">
-                <span>Offre</span>
-                {rows.slice(0, 2).map((r, i) => (
-                  <span key={r.id} className={`text-center ${i === 1 ? "text-pink-300" : "text-sky-300"}`}>{r.label}</span>
+                      {/* Liste à l'image de Higgsfield : une ligne par avantage */}
+                      <ul className="mt-6 space-y-3 border-t border-current/15 pt-5">
+                        {q && (
+                          <li className="flex items-center gap-2 text-base font-bold">
+                            <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${i === 1 ? "bg-[#11170a] text-[#c8f04a]" : "bg-[#c8f04a] text-black"}`}>✦</span>
+                            {q.credits.toLocaleString("fr-FR")} crédits / mois
+                          </li>
+                        )}
+                        {points.map((f) => (
+                          <li key={f} className={`flex items-start gap-2 text-sm ${doux}`}>
+                            <Check className="mt-0.5 h-4 w-4 shrink-0" />
+                            {f}
+                          </li>
+                        ))}
+                      </ul>
+                    </article>
+                  );
+                })}
+              </div>
+              <div className="mt-4 flex justify-center gap-2">
+                {rows.map((r, i) => (
+                  <span key={r.id} className={`h-1.5 rounded-full transition-all duration-300 ${i === actif ? "w-5 bg-white" : "w-1.5 bg-white/30"}`} />
                 ))}
               </div>
-              {[
-                { k: "Crédits par mois", v: (id: string) => (quotes[id]?.credits ?? "—").toString() },
-                { k: "Réduction", v: (id: string) => (quotes[id]?.discountPercent ? `-${quotes[id]?.discountPercent} %` : "—") },
-                { k: "Paiement", v: () => (isManual ? "Manuel" : "Mobile money") },
-              ].map((line) => (
-                <div key={line.k} className="grid grid-cols-[1.4fr_1fr_1fr] gap-2 border-b border-white/5 px-4 py-3 text-sm last:border-0">
-                  <span className="text-white/75">{line.k}</span>
-                  {rows.slice(0, 2).map((r) => (
-                    <span key={r.id} className="text-center font-semibold">{line.v(r.id)}</span>
-                  ))}
+            </>
+          )}
+        </div>
+
+        {/* Tableau de comparaison, avec un bouton par colonne */}
+        {!chargement && rows.length > 0 && (
+          <section className="mt-10 overflow-hidden rounded-3xl border border-white/10">
+            <div className="grid grid-cols-[1.2fr_1fr_1fr] gap-2 px-4 py-4">
+              <span className="text-xs text-white/50">Comparer</span>
+              {rows.slice(0, 2).map((r) => (
+                <div key={r.id} className="text-center">
+                  <p className="text-sm font-bold">{r.label}</p>
+                  <button type="button" onClick={() => setCheckout(r.id)} disabled={!quotes[r.id] && !manuel} className="mt-2 rounded-full bg-[#c8f04a] px-4 py-1.5 text-xs font-extrabold text-black disabled:opacity-40">Get</button>
                 </div>
               ))}
-            </section>
-
-            <p className="mt-6 text-center text-xs leading-relaxed text-white/45">
-              Les prix sont affichés dans la devise du pays choisi. Les crédits non utilisés expirent après 10 jours.
-            </p>
-          </>
+            </div>
+            {[
+              { k: "Prix", v: (id: string) => (quotes[id] ? formatLocalAmount(quotes[id]!.amountLocal, quotes[id]!.currency) : "—") },
+              { k: "Crédits / mois", v: (id: string) => (quotes[id] ? quotes[id]!.credits.toLocaleString("fr-FR") : "—") },
+              { k: "Réduction", v: (id: string) => (quotes[id]?.discountPercent ? `-${quotes[id]!.discountPercent} %` : "—") },
+              { k: "Paiement", v: () => (manuel ? "Manuel" : "Mobile money") },
+            ].map((ligne) => (
+              <div key={ligne.k} className="grid grid-cols-[1.2fr_1fr_1fr] gap-2 border-t border-white/10 px-4 py-3 text-sm">
+                <span className="text-white/70">{ligne.k}</span>
+                {rows.slice(0, 2).map((r) => (
+                  <span key={r.id} className="text-center font-semibold">{ligne.v(r.id)}</span>
+                ))}
+              </div>
+            ))}
+          </section>
         )}
+
+        <p className="mt-6 text-center text-xs leading-relaxed text-white/40">
+          Les prix sont affichés dans la devise du pays choisi. Les crédits non utilisés expirent après 10 jours.
+        </p>
       </main>
 
       {checkout && (
@@ -261,25 +243,6 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
           onClose={() => setCheckout(null)}
         />
       )}
-
-      <style>{`
-        .sp-aurora { background:
-          radial-gradient(40% 35% at 12% 8%, rgba(56,189,248,.35), transparent 70%),
-          radial-gradient(35% 30% at 92% 32%, rgba(236,72,153,.30), transparent 70%),
-          radial-gradient(40% 30% at 50% 100%, rgba(250,204,21,.20), transparent 70%);
-          filter: blur(28px); animation: sp-drift 16s ease-in-out infinite alternate; }
-        @keyframes sp-drift { from { transform: translate(0,0) scale(1) } to { transform: translate(-3%,4%) scale(1.06) } }
-        .sp-sweep { background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.22) 50%, transparent 65%); animation: sp-sweep 3.6s ease-in-out infinite; transform: translateX(-120%); }
-        @keyframes sp-sweep { to { transform: translateX(120%) } }
-        .sp-promo { background: linear-gradient(120deg, rgba(56,189,248,.28), rgba(236,72,153,.25) 60%, rgba(250,204,21,.18)); }
-        .sp-pulse { animation: sp-pulse 2.4s ease-in-out infinite; }
-        @keyframes sp-pulse { 50% { transform: scale(1.07) rotate(-2deg) } }
-        .sp-card { animation: sp-in .7s cubic-bezier(.2,.8,.2,1) both; }
-        @keyframes sp-in { from { opacity: 0; transform: translateY(18px) scale(.97); filter: blur(6px) } to { opacity: 1; transform: none; filter: blur(0) } }
-        .sp-info { animation: sp-fade .5s ease both; }
-        @keyframes sp-fade { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-        @media (prefers-reduced-motion: reduce) { .sp-aurora, .sp-sweep, .sp-pulse, .sp-card, .sp-info { animation: none !important } }
-      `}</style>
     </div>
   );
 }
