@@ -256,7 +256,7 @@ function AppFeedInner() {
             ))}
           </h1>
           <style>{`
-            @keyframes sf-mot { from { opacity: 0; transform: translateY(14px) scale(.96); filter: blur(6px) } to { opacity: 1; transform: none; filter: none } }
+            @keyframes sf-mot { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }
             @keyframes sf-brille { 0% { background-position: 0% 50% } 100% { background-position: 200% 50% } }
             .sf-mot { animation: sf-mot .7s cubic-bezier(.2,.8,.2,1) both; }
             @media (prefers-reduced-motion: reduce) { .sf-mot, .sf-titre-anime { animation: none; color: inherit; background: none; } }

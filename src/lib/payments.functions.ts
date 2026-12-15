@@ -195,6 +195,9 @@ export const startPayment = createServerFn({ method: "POST" })
         body: {
           ...base,
           checkout: "hosted",
+          customer: { first_name: data.firstName ?? "", last_name: data.lastName ?? "", email: data.email ?? "" },
+          payer_name: data.name ?? "",
+          payer_email: data.email ?? "",
           callback_url: `${origin}/app?order=${orderId}`,
           failed_callback_url: `${origin}/app?order=${orderId}&status=failed`,
         },

@@ -9,7 +9,7 @@ export function NewYearBanner() {
         ))}
       </p>
       <style>{`
-        @keyframes ny-entree { 0% { opacity: 0; transform: translateY(10px) scale(.9); filter: blur(6px) } 100% { opacity: 1; transform: none; filter: none } }
+        @keyframes ny-entree { 0% { opacity: 0; transform: translateY(10px) scale(.9) } 100% { opacity: 1; transform: none } }
         @keyframes ny-scintille { 0%,100% { text-shadow: 0 0 6px rgba(56,189,248,.4) } 50% { text-shadow: 0 0 18px rgba(244,114,182,.9), 0 0 4px #fde047 } }
         @keyframes ny-boucle { 0% { opacity: 0 } 12% { opacity: 1 } 80% { opacity: 1 } 92%,100% { opacity: 0 } }
         .ny-boucle { animation: ny-boucle 7s ease-in-out infinite; }
