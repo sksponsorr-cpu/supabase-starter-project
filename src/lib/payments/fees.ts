@@ -1,14 +1,12 @@
 /**
- * Frais de paiement SwyChr ajoutés au montant converti.
+ * Frais de paiement : ils sont supportés par le marchand, jamais par le client.
  *
- * Le montant affiché au client = conversion exacte EUR → devise locale
- * + ces frais, pour que le total corresponde (au plus près) à ce que
- * SwyChr prélève réellement sur sa page de paiement.
- *
- * SwyChr ajoute actuellement 2,5 % lorsque `pass_digital_charge` est activé.
+ * Le montant affiché au client = le montant réellement prélevé, sans aucun frais ajouté.
+ * FlashPay déduit ses frais côté marchand. Ne remettez pas de pourcentage ici :
+ * cela ajouterait des frais au prix payé par le client.
  */
 
-/** Pourcentage ajouté par SwyChr (0.025 = 2,5 %). */
+/** Pourcentage de frais ajouté au client (0 = aucun). */
 export const FEE_PERCENT = 0; // Frais à la charge du marchand : rien n'est ajouté au prix du client.
 
 /** Frais fixes ajoutés, exprimés en devise locale (0 = aucun). */

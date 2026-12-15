@@ -33,7 +33,7 @@ function includedCredits(p: PriceRow): number {
 }
 
 /** Montant en FCFA, arrondi à 100 FCFA, à partir du prix en euros enregistré. */
-/** Montant affiché = montant payé : base arrondie à 100 FCFA + frais SwyChr (2,5 %). */
+/** Montant affiché : base arrondie à 100 FCFA, sans frais ajoutés (frais à la charge du marchand). */
 function fcfaFor(p: PriceRow): number {
   const base = Math.round((p.amount_eur * EUR_TO_FCFA) / 100) * 100;
   return addPaymentFees(base, true).total;

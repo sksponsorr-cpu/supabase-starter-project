@@ -343,7 +343,7 @@ export function PlansSheet({ onClose, initialPlan, detailOnly = false }: { onClo
     // Pas d'affichage en euros avant le devis : on attend le montant dans la devise du pays.
     const q = planQuotes[dbId];
     if (!q) return "Chargement du prix…";
-    const base = `${formatLocalAmount(Math.round(q.amountLocal / 1.025), q.currency)} / ${period === "yearly" ? "an" : "mois"}`;
+    const base = `${formatLocalAmount(q.amountLocal, q.currency)} / ${period === "yearly" ? "an" : "mois"}`;
     return q.discountPercent > 0 ? `${base} · -${q.discountPercent} %` : base;
   };
 
@@ -868,8 +868,7 @@ export function PlansSheet({ onClose, initialPlan, detailOnly = false }: { onClo
           </p>
           {quote && (
             <p className="mt-2 text-sm text-muted-foreground">
-              Sous-total {formatLocalAmount(Math.round(quote.amountLocal / 1.025), quote.currency)} · frais de paiement 2,5 % :{" "}
-              {formatLocalAmount(quote.amountLocal - Math.round(quote.amountLocal / 1.025), quote.currency)}
+              Montant payé : {formatLocalAmount(quote.amountLocal, quote.currency)}
             </p>
           )}
           <p className="mt-1 text-3xl font-semibold tracking-tight">
