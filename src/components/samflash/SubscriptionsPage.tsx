@@ -76,7 +76,7 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
 
   return (
     <div className="min-h-screen bg-[#05060b] text-white">
-      <main className="mx-auto max-w-md px-4 pb-24 pt-6">
+      <main className="mx-auto max-w-md px-4 pb-24 pt-20">
         {maxReduction > 0 && (
           <p className="text-center text-sm font-semibold text-white/80">
             Réduction sur les forfaits <span className="font-black text-[#c8f04a]">jusqu'à -{maxReduction}%</span>
@@ -224,6 +224,10 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
               { k: "Crédits / mois", v: (id: string) => (quotes[id] ? quotes[id]!.credits.toLocaleString("fr-FR") : "—") },
               { k: "Réduction", v: (id: string) => (quotes[id]?.discountPercent ? `-${quotes[id]!.discountPercent} %` : "—") },
               { k: "Paiement", v: () => (manuel ? "Manuel" : "Mobile money") },
+              ...Array.from(new Set(rows.slice(0, 2).flatMap((r) => (AVANTAGES[r.id] ?? []).map((f) => f.titre)))).map((titre) => ({
+                k: titre,
+                v: (id: string) => ((AVANTAGES[id] ?? []).some((f) => f.titre === titre) ? "✓" : "—"),
+              })),
             ].map((ligne) => (
               <div key={ligne.k} className="grid grid-cols-[1.2fr_1fr_1fr] gap-2 border-t border-white/10 px-4 py-3 text-sm">
                 <span className="text-white/70">{ligne.k}</span>
@@ -235,26 +239,6 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
           </section>
         )}
 
-        <section className="mt-10 space-y-8">
-          <h2 className="text-lg font-bold">Tous les avantages</h2>
-          {rows.map((r) => (
-            <div key={r.id}>
-              <p className="mb-3 text-base font-bold">{r.label}</p>
-              <ul className="space-y-2">
-                {(AVANTAGES[r.id] ?? []).map((f) => (
-                  <li key={f.titre} className="flex items-start gap-2 text-sm text-white/70">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      {f.titre}
-                      {f.bientot && <span className="ml-1 rounded bg-white/15 px-1 text-[10px] font-bold">Bientôt</span>}
-                      {f.sous && <span className="block text-xs opacity-70">{f.sous}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
         <p className="mt-6 text-center text-xs leading-relaxed text-white/40">
           Les prix sont affichés dans la devise du pays choisi. Les crédits non utilisés expirent après 10 jours.
         </p>

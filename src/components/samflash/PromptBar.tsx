@@ -981,7 +981,7 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
             /* ignoré */
           }
           notifyProfileChanged();
-          window.open("https://claude.ai/settings/connectors", "_blank", "noopener,noreferrer");
+          window.location.assign("/outils-ai");
         }}
         className="mx-auto mt-4 flex w-full max-w-sm items-center justify-between gap-3 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left backdrop-blur-xl transition-transform active:scale-[0.98]"
       >

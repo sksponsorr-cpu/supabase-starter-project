@@ -186,7 +186,7 @@ export function CheckoutSheet({
     setBusy(true);
     setError(null);
     try {
-      const r = await pay({ data: { productId, countryCode: country, period, mode: "hosted" } });
+      const r = await pay({ data: { productId, countryCode: country, period, mode: "hosted", name: `${prenom.trim()} ${nomFamille.trim()}`, firstName: prenom.trim(), lastName: nomFamille.trim(), email: email.trim() } });
       if (!r.ok) {
         setError(r.message);
         return;
@@ -261,7 +261,10 @@ export function CheckoutSheet({
           </div>
         )}
 
-        {step === "method" && (
+        {step === "method" && countryInfo?.manual && (
+          <ManualWhatsApp productLabel={productLabel} period={period} amount={quote ? formatLocalAmount(quote.amountLocal, quote.currency) : ""} credits={quote?.credits ?? 0} countryName={countryInfo?.name ?? ""} />
+        )}
+        {step === "method" && !countryInfo?.manual && (
           <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both]">
             <h3 className="text-lg font-bold">{countryInfo ? `${getFlagEmoji(country)} ${countryInfo.name}` : ""}</h3>
             
@@ -288,11 +291,11 @@ export function CheckoutSheet({
             )}
             <button
               type="button"
-              onClick={submitHosted}
+              onClick={() => { setMethod(null); setStep("details"); }}
               disabled={busy || !quote}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-3 text-sm font-semibold transition-colors hover:border-emerald-400/60 disabled:opacity-50"
             >
-              <ExternalLink className="h-4 w-4" /> Payer sur la page sécurisée
+              <ExternalLink className="h-4 w-4" /> Continuer vers la page sécurisée
             </button>
           </div>
         )}
@@ -333,18 +336,18 @@ export function CheckoutSheet({
               className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
             />
             {email && !memeCompte && <p className="text-xs text-red-400">Utilisez l'e-mail de votre compte pour que l'abonnement soit activé.</p>}
-            <input
+            {method && <input
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
               inputMode="tel"
               placeholder={countryInfo ? `+${countryInfo.dial} numéro mobile` : "Numéro mobile"}
               className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
-            />
-            {normalized && <p className="text-xs text-emerald-300">Numéro : {normalized.international}</p>}
+            />}
+            {method && normalized && <p className="text-xs text-emerald-300">Numéro : {normalized.international}</p>}
             <button
               type="button"
-              onClick={submitDirect}
-              disabled={busy || !prenom.trim() || !nomFamille.trim() || !normalized || !emailValide || !memeCompte || !quote}
+              onClick={method ? submitDirect : submitHosted}
+              disabled={busy || !prenom.trim() || !nomFamille.trim() || !emailValide || !memeCompte || !quote || (!!method && !normalized)}
               className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black transition-transform disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
