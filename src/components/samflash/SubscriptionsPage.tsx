@@ -76,7 +76,7 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
 
   return (
     <div className="min-h-screen bg-[#05060b] text-white">
-      <main className="mx-auto max-w-md px-4 pb-24 pt-20">
+      <main className="mx-auto max-w-md px-4 pb-24 pt-6">
         {maxReduction > 0 && (
           <p className="text-center text-sm font-semibold text-white/80">
             Réduction sur les forfaits <span className="font-black text-[#c8f04a]">jusqu'à -{maxReduction}%</span>
@@ -183,7 +183,7 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
                             {q.credits.toLocaleString("fr-FR")} crédits / mois
                           </li>
                         )}
-                        {(AVANTAGES[r.id] ?? []).slice(0, 3).map((f) => (
+                        {(AVANTAGES[r.id] ?? []).map((f) => (
                           <li key={f.titre} className={`flex items-start gap-2 text-sm ${doux}`}>
                             <Check className="mt-0.5 h-4 w-4 shrink-0" />
                             <span>
@@ -224,10 +224,6 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
               { k: "Crédits / mois", v: (id: string) => (quotes[id] ? quotes[id]!.credits.toLocaleString("fr-FR") : "—") },
               { k: "Réduction", v: (id: string) => (quotes[id]?.discountPercent ? `-${quotes[id]!.discountPercent} %` : "—") },
               { k: "Paiement", v: () => (manuel ? "Manuel" : "Mobile money") },
-              ...Array.from(new Set(rows.slice(0, 2).flatMap((r) => (AVANTAGES[r.id] ?? []).map((f) => f.titre)))).map((titre) => ({
-                k: titre,
-                v: (id: string) => ((AVANTAGES[id] ?? []).some((f) => f.titre === titre) ? "✓" : "—"),
-              })),
             ].map((ligne) => (
               <div key={ligne.k} className="grid grid-cols-[1.2fr_1fr_1fr] gap-2 border-t border-white/10 px-4 py-3 text-sm">
                 <span className="text-white/70">{ligne.k}</span>
