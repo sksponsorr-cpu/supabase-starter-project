@@ -9,7 +9,7 @@
  */
 
 /** Pourcentage ajouté par SwyChr (0.025 = 2,5 %). */
-export const FEE_PERCENT = 0.025;
+export const FEE_PERCENT = 0; // Frais à la charge du marchand : rien n'est ajouté au prix du client.
 
 /** Frais fixes ajoutés, exprimés en devise locale (0 = aucun). */
 export const FEE_FIXED_LOCAL = 0;
