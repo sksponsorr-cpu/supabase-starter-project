@@ -183,7 +183,7 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
                             {q.credits.toLocaleString("fr-FR")} crédits / mois
                           </li>
                         )}
-                        {(AVANTAGES[r.id] ?? []).map((f) => (
+                        {(AVANTAGES[r.id] ?? []).slice(0, 3).map((f) => (
                           <li key={f.titre} className={`flex items-start gap-2 text-sm ${doux}`}>
                             <Check className="mt-0.5 h-4 w-4 shrink-0" />
                             <span>
@@ -235,6 +235,26 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
           </section>
         )}
 
+        <section className="mt-10 space-y-8">
+          <h2 className="text-lg font-bold">Tous les avantages</h2>
+          {rows.map((r) => (
+            <div key={r.id}>
+              <p className="mb-3 text-base font-bold">{r.label}</p>
+              <ul className="space-y-2">
+                {(AVANTAGES[r.id] ?? []).map((f) => (
+                  <li key={f.titre} className="flex items-start gap-2 text-sm text-white/70">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      {f.titre}
+                      {f.bientot && <span className="ml-1 rounded bg-white/15 px-1 text-[10px] font-bold">Bientôt</span>}
+                      {f.sous && <span className="block text-xs opacity-70">{f.sous}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
         <p className="mt-6 text-center text-xs leading-relaxed text-white/40">
           Les prix sont affichés dans la devise du pays choisi. Les crédits non utilisés expirent après 10 jours.
         </p>

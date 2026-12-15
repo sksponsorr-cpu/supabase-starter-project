@@ -981,7 +981,7 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
             /* ignoré */
           }
           notifyProfileChanged();
-          window.location.assign("/vendeur");
+          window.open("https://claude.ai/settings/connectors", "_blank", "noopener,noreferrer");
         }}
         className="mx-auto mt-4 flex w-full max-w-sm items-center justify-between gap-3 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left backdrop-blur-xl transition-transform active:scale-[0.98]"
       >
@@ -990,8 +990,8 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#d4ff00] opacity-70" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d4ff00]" />
           </span>
-          <span className="text-white/80">Mode vendeur</span>
-          <span className="text-[#d4ff00]">Activer &rsaquo;</span>
+          <span className="text-white/80">Connecteur Claude MCP</span>
+          <span className="text-[#d4ff00]">Connect &rsaquo;</span>
         </span>
       </button>
 

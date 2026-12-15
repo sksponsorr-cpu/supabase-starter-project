@@ -3,6 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Loader2, Smartphone, X, AlertTriangle, ExternalLink } from "lucide-react";
 import { listPaymentMethods, quotePrice, startPayment, getOrderStatus } from "@/lib/payments.functions";
 import { SUPPORTED_COUNTRIES, formatLocalAmount, getFlagEmoji, normalizeMobile, findCountry } from "@/lib/payments/countries";
+import { SUPPORT_WHATSAPP } from "@/lib/support";
+import { useAuth } from "@/hooks/useAuth";
 
 type Step = "country" | "method" | "manual" | "details" | "waiting" | "done" | "failed";
 type Method = { code: string; label: string; mobileFormat: string | null; length: number | null; prefix: string | null };
@@ -252,7 +254,7 @@ export function CheckoutSheet({
         {step === "method" && (
           <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both]">
             <h3 className="text-lg font-bold">{countryInfo ? `${getFlagEmoji(country)} ${countryInfo.name}` : ""}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Choisissez votre opérateur mobile money.</p>
+            
             {loadingMethods ? (
               <div className="mt-8 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-emerald-300" /></div>
             ) : (
@@ -286,36 +288,13 @@ export function CheckoutSheet({
         )}
 
         {step === "manual" && (
-          <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both] space-y-4">
-            <h3 className="text-lg font-bold">Paiement manuel · {countryInfo?.name}</h3>
-            <p className="text-sm text-muted-foreground">
-              Le paiement pour ce pays se fait manuellement. Demandez votre paiement au support : notre équipe vous transmet les instructions, puis active votre abonnement.
-            </p>
-            {manualRef ? (
-              <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-center">
-                <p className="text-xs text-muted-foreground">Votre référence</p>
-                <p className="mt-1 break-all font-mono text-lg font-bold text-emerald-200">{manualRef}</p>
-                <p className="mt-2 text-xs text-muted-foreground">Gardez cette référence et indiquez-la au support.</p>
-                <button
-                  type="button"
-                  onClick={() => window.location.assign(`/signaler?commande=${encodeURIComponent(manualRef)}`)}
-                  className="ck-btn mt-4 w-full rounded-full bg-emerald-400 py-3 text-sm font-bold text-black"
-                >
-                  Ouvrir le support
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={requestManual}
-                disabled={busy || !quote}
-                className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black disabled:opacity-50"
-              >
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Demander le paiement manuel
-              </button>
-            )}
-          </div>
+          <ManualWhatsApp
+            productLabel={productLabel}
+            period={period}
+            amount={quote ? formatLocalAmount(quote.amountLocal, quote.currency) : ""}
+            credits={quote?.credits ?? 0}
+            countryName={countryInfo?.name ?? ""}
+          />
         )}
 
         {step === "details" && (
@@ -394,6 +373,42 @@ export function CheckoutSheet({
         .ck-btn:active { transform: scale(.97) }
         @media (prefers-reduced-motion: reduce) { .ck-glow, .ck-pulse, .ck-pop, .ck-tile { animation: none !important } }
       `}</style>
+    </div>
+  );
+}
+
+/** Paiement manuel (pays sans mobile money) : envoi automatique au support sur WhatsApp. */
+function ManualWhatsApp({ productLabel, period, amount, credits, countryName }: { productLabel: string; period: string; amount: string; credits: number; countryName: string }) {
+  const { user, profile } = useAuth();
+  const email = user?.email ?? "";
+  const nom = profile?.full_name ?? "";
+  const message = [
+    "Bonjour, je souhaite payer manuellement mon abonnement Sam Flash.",
+    `Forfait : ${productLabel}`,
+    `Période : ${period === "yearly" ? "annuel" : "mensuel"}`,
+    `Montant : ${amount}`,
+    `Crédits : ${credits}`,
+    `Pays : ${countryName}`,
+    `Nom : ${nom}`,
+    `E-mail du compte : ${email}`,
+  ].join("\n");
+  const lien = SUPPORT_WHATSAPP ? `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(message)}` : "";
+  return (
+    <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both] space-y-4">
+      <h3 className="text-lg font-bold">{productLabel}</h3>
+      <p className="text-sm text-muted-foreground">{amount} · {credits} crédits</p>
+      <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm">
+        <p className="text-xs text-muted-foreground">Votre compte</p>
+        <p className="mt-1 font-semibold">{nom || "—"}</p>
+        <p className="text-muted-foreground">{email}</p>
+      </div>
+      {lien ? (
+        <a href={lien} target="_blank" rel="noopener noreferrer" className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black">
+          Envoyer au support sur WhatsApp
+        </a>
+      ) : (
+        <p className="text-sm text-muted-foreground">Le paiement manuel est indisponible pour le moment.</p>
+      )}
     </div>
   );
 }
