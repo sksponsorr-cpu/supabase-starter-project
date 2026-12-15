@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
 
 const KEY = "sam-flash-profile";
+const MIGRATION = "sam-flash-profile-v2";
+
+// Une seule fois par navigateur : l'ancien bouton « mode vendeur » laissait ce choix enregistré,
+// ce qui cachait la barre de création au chargement. On repart en mode créateur.
+try {
+  if (typeof window !== "undefined" && !window.localStorage.getItem(MIGRATION)) {
+    window.localStorage.setItem(KEY, "creator");
+    window.localStorage.setItem(MIGRATION, "1");
+  }
+} catch {
+  /* navigation privée : rien à faire */
+}
 const EVENT = "samflash:profile-changed";
 
 /** Vrai si le profil choisi est « vendeur ». Lu depuis le navigateur. */
