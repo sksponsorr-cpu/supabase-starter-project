@@ -289,14 +289,6 @@ export function CheckoutSheet({
                 ))}
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => { setMethod(null); setStep("details"); }}
-              disabled={busy || !quote}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-3 text-sm font-semibold transition-colors hover:border-emerald-400/60 disabled:opacity-50"
-            >
-              <ExternalLink className="h-4 w-4" /> Continuer vers la page sécurisée
-            </button>
           </div>
         )}
 
@@ -346,8 +338,8 @@ export function CheckoutSheet({
             {method && normalized && <p className="text-xs text-emerald-300">Numéro : {normalized.international}</p>}
             <button
               type="button"
-              onClick={method ? submitDirect : submitHosted}
-              disabled={busy || !prenom.trim() || !nomFamille.trim() || !emailValide || !memeCompte || !quote || (!!method && !normalized)}
+              onClick={submitDirect}
+              disabled={busy || !method || !prenom.trim() || !nomFamille.trim() || !emailValide || !memeCompte || !quote || !normalized}
               className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black transition-transform disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
