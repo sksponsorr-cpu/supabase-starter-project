@@ -740,7 +740,7 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
       )}
 
       <div
-        className={`relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.04] p-2 sm:p-3 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.06)] transition-[border-color,box-shadow,background-color] duration-300 ease-out flex flex-col gap-1 sm:gap-2 ${
+        className={`relative overflow-hidden rounded-[28px] border bg-card/60 p-2 sm:p-3 backdrop-blur-2xl transition-[border-color,box-shadow,background-color] duration-300 ease-out flex flex-col gap-1 sm:gap-2 ${
           promptFocused
             ? "border-ring/50 bg-card/80 shadow-[0_10px_40px_-18px_color-mix(in_oklch,var(--ring)_55%,transparent)] ring-1 ring-ring/20"
             : "border-border"
@@ -981,7 +981,7 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
             /* ignoré */
           }
           notifyProfileChanged();
-          window.location.assign("/outils-ai");
+          window.location.assign("/vendeur");
         }}
         className="mx-auto mt-4 flex w-full max-w-sm items-center justify-between gap-3 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left backdrop-blur-xl transition-transform active:scale-[0.98]"
       >
@@ -990,8 +990,8 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#d4ff00] opacity-70" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d4ff00]" />
           </span>
-          <span className="text-white/80">Connecteur Claude MCP</span>
-          <span className="text-[#d4ff00]">Connect &rsaquo;</span>
+          <span className="text-white/80">Mode vendeur</span>
+          <span className="text-[#d4ff00]">Activer &rsaquo;</span>
         </span>
       </button>
 
