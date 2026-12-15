@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Paiements FlashPay (mobile money). Serveur uniquement pour tout ce qui touche à la clé.
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -106,6 +107,9 @@ async function computeQuote(productId: string, countryCode: string, period: "mon
   const conv = await convertFromEur(payableEur, country.currency, country.zeroDecimal);
   if (!conv.ok) return { ok: false as const, message: conv.message };
 
+  // Prix d'origine (avant réduction), affiché barré quand une réduction existe.
+  const origine = discountPercent > 0 ? await convertFromEur(baseEur, country.currency, country.zeroDecimal) : null;
+
   const credits =
     (row.credits_fixed != null ? Number(row.credits_fixed) : Math.floor(Number(row.credits_rate ?? 0) * payableEur)) +
     Number(row.credits_bonus ?? 0);
@@ -117,6 +121,7 @@ async function computeQuote(productId: string, countryCode: string, period: "mon
     discountPercent,
     discountEur,
     amountLocal: conv.amount,
+    originalLocal: origine && origine.ok ? origine.amount : null,
     currency: country.currency,
     zeroDecimal: country.zeroDecimal,
     credits,
@@ -240,4 +245,54 @@ export const getOrderStatus = createServerFn({ method: "POST" })
       return { ok: true as const, status: check.status as "failed" | "cancelled" | "expired" };
     }
     return { ok: true as const, status: "pending" as const };
+  });
+
+export const getPublicOrderStatus = createServerFn({ method: "POST" })
+  .inputValidator((input: { transactionId: string }) =>
+    z.object({ transactionId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const PAID = ["paid", "success", "successful", "succeeded", "completed", "complete", "settled"];
+    const FAILED = ["failed", "failure", "cancelled", "canceled", "expired", "declined", "rejected"];
+
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select(
+        "transaction_id, provider_transaction_id, status, amount_local, currency, provider_message, error_message, tier, product_id, period",
+      )
+      .eq("transaction_id", data.transactionId)
+      .maybeSingle();
+    if (!order) return { ok: false as const, message: "Commande introuvable." };
+
+    const planLabel =
+      order.product_id === "plus" || order.product_id === "pro" || order.tier === "super_grok_plus"
+        ? "Sam Flash Pro"
+        : order.product_id === "base" || order.product_id === "light" || order.tier === "super_grok_monthly"
+          ? "Sam Flash Light"
+          : "Sam Flash";
+
+    if (order.status !== "en_attente") {
+      return { ok: true as const, order: { ...order, planLabel } };
+    }
+
+    const { fetchPaymentLinkStatus } = await import("@/lib/services/swychr.server");
+    const remote = await fetchPaymentLinkStatus(order.provider_transaction_id ?? order.transaction_id);
+    if (!remote.ok || !remote.data.status) {
+      return { ok: true as const, order: { ...order, planLabel } };
+    }
+
+    const normalized = remote.data.status?.toLowerCase() ?? "";
+    let next: "payee" | "echouee" | null = null;
+    if (PAID.includes(normalized)) next = "payee";
+    else if (FAILED.includes(normalized)) next = "echouee";
+    if (!next) return { ok: true as const, order: { ...order, planLabel } };
+
+    const { applyOrderOutcome } = await import("@/lib/payments/webhook.server");
+    await applyOrderOutcome(order.transaction_id, next, remote.data.status, remote.data.raw);
+
+    return {
+      ok: true as const,
+      order: { ...order, status: next, provider_message: remote.data.status, planLabel },
+    };
   });

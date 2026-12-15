@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AbonnementsRouteImport } from './routes/abonnements'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AdminChallengeRouteImport } from './routes/admin-challenge'
 import { Route as AdminCreditsRouteImport } from './routes/admin-credits'
 import { Route as AdminGenerationsRouteImport } from './routes/admin-generations'
 import { Route as AdminR2RouteImport } from './routes/admin-r2'
@@ -19,6 +20,7 @@ import { Route as AgentFlashRouteImport } from './routes/agent-flash'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AvatarAiRouteImport } from './routes/avatar-ai'
 import { Route as BoutiqueRouteImport } from './routes/boutique'
+import { Route as ChallengeRouteImport } from './routes/challenge'
 import { Route as ClonageVideoRouteImport } from './routes/clonage-video'
 import { Route as ConditionsRouteImport } from './routes/conditions'
 import { Route as ConditionsPartenairesRouteImport } from './routes/conditions-partenaires'
@@ -41,21 +43,26 @@ import { Route as OutilsAiRouteImport } from './routes/outils-ai'
 import { Route as ParrainageRouteImport } from './routes/parrainage'
 import { Route as PartenairesRouteImport } from './routes/partenaires'
 import { Route as ProfilRouteImport } from './routes/profil'
+import { Route as RessourcesRouteImport } from './routes/ressources'
 import { Route as SignalerRouteImport } from './routes/signaler'
 import { Route as SuiviCommandeRouteImport } from './routes/suivi-commande'
 import { Route as TableauDeBordRouteImport } from './routes/tableau-de-bord'
 import { Route as VendeurRouteImport } from './routes/vendeur'
 import { Route as VoixOffRouteImport } from './routes/voix-off'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as CreateurIdRouteImport } from './routes/createur.$id'
 import { Route as VendeurParametresRouteImport } from './routes/vendeur.parametres'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiPublicMcpRouteImport } from './routes/api/public/mcp'
 import { Route as ApiPublicCronRecoverRouteImport } from './routes/api/public/cron/recover'
 import { Route as ApiPublicTiktokCallbackRouteImport } from './routes/api/public/tiktok/callback'
+import { Route as ApiPublicWebhooksCallbackRouteImport } from './routes/api/public/webhooks/callback'
 import { Route as ApiPublicWebhooksFalRouteImport } from './routes/api/public/webhooks/fal'
 import { Route as ApiPublicWebhooksFlashpayRouteImport } from './routes/api/public/webhooks/flashpay'
 import { Route as ApiPublicWebhooksKieRouteImport } from './routes/api/public/webhooks/kie'
+import { Route as ApiPublicWebhooksPaymentFailedRouteImport } from './routes/api/public/webhooks/payment-failed'
+import { Route as ApiPublicWebhooksPaymentSuccessRouteImport } from './routes/api/public/webhooks/payment-success'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -70,6 +77,11 @@ const AbonnementsRoute = AbonnementsRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminChallengeRoute = AdminChallengeRouteImport.update({
+  id: '/admin-challenge',
+  path: '/admin-challenge',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminCreditsRoute = AdminCreditsRouteImport.update({
@@ -105,6 +117,11 @@ const AvatarAiRoute = AvatarAiRouteImport.update({
 const BoutiqueRoute = BoutiqueRouteImport.update({
   id: '/boutique',
   path: '/boutique',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChallengeRoute = ChallengeRouteImport.update({
+  id: '/challenge',
+  path: '/challenge',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClonageVideoRoute = ClonageVideoRouteImport.update({
@@ -217,6 +234,11 @@ const ProfilRoute = ProfilRouteImport.update({
   path: '/profil',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RessourcesRoute = RessourcesRouteImport.update({
+  id: '/ressources',
+  path: '/ressources',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignalerRoute = SignalerRouteImport.update({
   id: '/signaler',
   path: '/signaler',
@@ -248,6 +270,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CheckoutSuccessRoute = CheckoutSuccessRouteImport.update({
+  id: '/checkout/success',
+  path: '/checkout/success',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CreateurIdRoute = CreateurIdRouteImport.update({
   id: '/createur/$id',
   path: '/createur/$id',
@@ -278,6 +305,12 @@ const ApiPublicTiktokCallbackRoute = ApiPublicTiktokCallbackRouteImport.update({
   path: '/api/public/tiktok/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebhooksCallbackRoute =
+  ApiPublicWebhooksCallbackRouteImport.update({
+    id: '/api/public/webhooks/callback',
+    path: '/api/public/webhooks/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWebhooksFalRoute = ApiPublicWebhooksFalRouteImport.update({
   id: '/api/public/webhooks/fal',
   path: '/api/public/webhooks/fal',
@@ -294,11 +327,24 @@ const ApiPublicWebhooksKieRoute = ApiPublicWebhooksKieRouteImport.update({
   path: '/api/public/webhooks/kie',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebhooksPaymentFailedRoute =
+  ApiPublicWebhooksPaymentFailedRouteImport.update({
+    id: '/api/public/webhooks/payment-failed',
+    path: '/api/public/webhooks/payment-failed',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWebhooksPaymentSuccessRoute =
+  ApiPublicWebhooksPaymentSuccessRouteImport.update({
+    id: '/api/public/webhooks/payment-success',
+    path: '/api/public/webhooks/payment-success',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/abonnements': typeof AbonnementsRoute
   '/admin': typeof AdminRoute
+  '/admin-challenge': typeof AdminChallengeRoute
   '/admin-credits': typeof AdminCreditsRoute
   '/admin-generations': typeof AdminGenerationsRoute
   '/admin-r2': typeof AdminR2Route
@@ -306,6 +352,7 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRoute
   '/avatar-ai': typeof AvatarAiRoute
   '/boutique': typeof BoutiqueRoute
+  '/challenge': typeof ChallengeRoute
   '/clonage-video': typeof ClonageVideoRoute
   '/conditions': typeof ConditionsRoute
   '/conditions-partenaires': typeof ConditionsPartenairesRoute
@@ -328,26 +375,32 @@ export interface FileRoutesByFullPath {
   '/parrainage': typeof ParrainageRoute
   '/partenaires': typeof PartenairesRoute
   '/profil': typeof ProfilRoute
+  '/ressources': typeof RessourcesRoute
   '/signaler': typeof SignalerRoute
   '/suivi-commande': typeof SuiviCommandeRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
   '/vendeur': typeof VendeurRouteWithChildren
   '/voix-off': typeof VoixOffRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/checkout/success': typeof CheckoutSuccessRoute
   '/createur/$id': typeof CreateurIdRoute
   '/vendeur/parametres': typeof VendeurParametresRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/api/public/cron/recover': typeof ApiPublicCronRecoverRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
+  '/api/public/webhooks/callback': typeof ApiPublicWebhooksCallbackRoute
   '/api/public/webhooks/fal': typeof ApiPublicWebhooksFalRoute
   '/api/public/webhooks/flashpay': typeof ApiPublicWebhooksFlashpayRoute
   '/api/public/webhooks/kie': typeof ApiPublicWebhooksKieRoute
+  '/api/public/webhooks/payment-failed': typeof ApiPublicWebhooksPaymentFailedRoute
+  '/api/public/webhooks/payment-success': typeof ApiPublicWebhooksPaymentSuccessRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/abonnements': typeof AbonnementsRoute
   '/admin': typeof AdminRoute
+  '/admin-challenge': typeof AdminChallengeRoute
   '/admin-credits': typeof AdminCreditsRoute
   '/admin-generations': typeof AdminGenerationsRoute
   '/admin-r2': typeof AdminR2Route
@@ -355,6 +408,7 @@ export interface FileRoutesByTo {
   '/app': typeof AppRoute
   '/avatar-ai': typeof AvatarAiRoute
   '/boutique': typeof BoutiqueRoute
+  '/challenge': typeof ChallengeRoute
   '/clonage-video': typeof ClonageVideoRoute
   '/conditions': typeof ConditionsRoute
   '/conditions-partenaires': typeof ConditionsPartenairesRoute
@@ -377,27 +431,33 @@ export interface FileRoutesByTo {
   '/parrainage': typeof ParrainageRoute
   '/partenaires': typeof PartenairesRoute
   '/profil': typeof ProfilRoute
+  '/ressources': typeof RessourcesRoute
   '/signaler': typeof SignalerRoute
   '/suivi-commande': typeof SuiviCommandeRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
   '/vendeur': typeof VendeurRouteWithChildren
   '/voix-off': typeof VoixOffRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/checkout/success': typeof CheckoutSuccessRoute
   '/createur/$id': typeof CreateurIdRoute
   '/vendeur/parametres': typeof VendeurParametresRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/api/public/cron/recover': typeof ApiPublicCronRecoverRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
+  '/api/public/webhooks/callback': typeof ApiPublicWebhooksCallbackRoute
   '/api/public/webhooks/fal': typeof ApiPublicWebhooksFalRoute
   '/api/public/webhooks/flashpay': typeof ApiPublicWebhooksFlashpayRoute
   '/api/public/webhooks/kie': typeof ApiPublicWebhooksKieRoute
+  '/api/public/webhooks/payment-failed': typeof ApiPublicWebhooksPaymentFailedRoute
+  '/api/public/webhooks/payment-success': typeof ApiPublicWebhooksPaymentSuccessRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/abonnements': typeof AbonnementsRoute
   '/admin': typeof AdminRoute
+  '/admin-challenge': typeof AdminChallengeRoute
   '/admin-credits': typeof AdminCreditsRoute
   '/admin-generations': typeof AdminGenerationsRoute
   '/admin-r2': typeof AdminR2Route
@@ -405,6 +465,7 @@ export interface FileRoutesById {
   '/app': typeof AppRoute
   '/avatar-ai': typeof AvatarAiRoute
   '/boutique': typeof BoutiqueRoute
+  '/challenge': typeof ChallengeRoute
   '/clonage-video': typeof ClonageVideoRoute
   '/conditions': typeof ConditionsRoute
   '/conditions-partenaires': typeof ConditionsPartenairesRoute
@@ -427,21 +488,26 @@ export interface FileRoutesById {
   '/parrainage': typeof ParrainageRoute
   '/partenaires': typeof PartenairesRoute
   '/profil': typeof ProfilRoute
+  '/ressources': typeof RessourcesRoute
   '/signaler': typeof SignalerRoute
   '/suivi-commande': typeof SuiviCommandeRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
   '/vendeur': typeof VendeurRouteWithChildren
   '/voix-off': typeof VoixOffRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/checkout/success': typeof CheckoutSuccessRoute
   '/createur/$id': typeof CreateurIdRoute
   '/vendeur/parametres': typeof VendeurParametresRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/api/public/cron/recover': typeof ApiPublicCronRecoverRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
+  '/api/public/webhooks/callback': typeof ApiPublicWebhooksCallbackRoute
   '/api/public/webhooks/fal': typeof ApiPublicWebhooksFalRoute
   '/api/public/webhooks/flashpay': typeof ApiPublicWebhooksFlashpayRoute
   '/api/public/webhooks/kie': typeof ApiPublicWebhooksKieRoute
+  '/api/public/webhooks/payment-failed': typeof ApiPublicWebhooksPaymentFailedRoute
+  '/api/public/webhooks/payment-success': typeof ApiPublicWebhooksPaymentSuccessRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -449,6 +515,7 @@ export interface FileRouteTypes {
     | '/'
     | '/abonnements'
     | '/admin'
+    | '/admin-challenge'
     | '/admin-credits'
     | '/admin-generations'
     | '/admin-r2'
@@ -456,6 +523,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/avatar-ai'
     | '/boutique'
+    | '/challenge'
     | '/clonage-video'
     | '/conditions'
     | '/conditions-partenaires'
@@ -478,26 +546,32 @@ export interface FileRouteTypes {
     | '/parrainage'
     | '/partenaires'
     | '/profil'
+    | '/ressources'
     | '/signaler'
     | '/suivi-commande'
     | '/tableau-de-bord'
     | '/vendeur'
     | '/voix-off'
     | '/.well-known/oauth-protected-resource'
+    | '/checkout/success'
     | '/createur/$id'
     | '/vendeur/parametres'
     | '/.lovable/oauth/consent'
     | '/api/public/mcp'
     | '/api/public/cron/recover'
     | '/api/public/tiktok/callback'
+    | '/api/public/webhooks/callback'
     | '/api/public/webhooks/fal'
     | '/api/public/webhooks/flashpay'
     | '/api/public/webhooks/kie'
+    | '/api/public/webhooks/payment-failed'
+    | '/api/public/webhooks/payment-success'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/abonnements'
     | '/admin'
+    | '/admin-challenge'
     | '/admin-credits'
     | '/admin-generations'
     | '/admin-r2'
@@ -505,6 +579,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/avatar-ai'
     | '/boutique'
+    | '/challenge'
     | '/clonage-video'
     | '/conditions'
     | '/conditions-partenaires'
@@ -527,26 +602,32 @@ export interface FileRouteTypes {
     | '/parrainage'
     | '/partenaires'
     | '/profil'
+    | '/ressources'
     | '/signaler'
     | '/suivi-commande'
     | '/tableau-de-bord'
     | '/vendeur'
     | '/voix-off'
     | '/.well-known/oauth-protected-resource'
+    | '/checkout/success'
     | '/createur/$id'
     | '/vendeur/parametres'
     | '/.lovable/oauth/consent'
     | '/api/public/mcp'
     | '/api/public/cron/recover'
     | '/api/public/tiktok/callback'
+    | '/api/public/webhooks/callback'
     | '/api/public/webhooks/fal'
     | '/api/public/webhooks/flashpay'
     | '/api/public/webhooks/kie'
+    | '/api/public/webhooks/payment-failed'
+    | '/api/public/webhooks/payment-success'
   id:
     | '__root__'
     | '/'
     | '/abonnements'
     | '/admin'
+    | '/admin-challenge'
     | '/admin-credits'
     | '/admin-generations'
     | '/admin-r2'
@@ -554,6 +635,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/avatar-ai'
     | '/boutique'
+    | '/challenge'
     | '/clonage-video'
     | '/conditions'
     | '/conditions-partenaires'
@@ -576,27 +658,33 @@ export interface FileRouteTypes {
     | '/parrainage'
     | '/partenaires'
     | '/profil'
+    | '/ressources'
     | '/signaler'
     | '/suivi-commande'
     | '/tableau-de-bord'
     | '/vendeur'
     | '/voix-off'
     | '/.well-known/oauth-protected-resource'
+    | '/checkout/success'
     | '/createur/$id'
     | '/vendeur/parametres'
     | '/.lovable/oauth/consent'
     | '/api/public/mcp'
     | '/api/public/cron/recover'
     | '/api/public/tiktok/callback'
+    | '/api/public/webhooks/callback'
     | '/api/public/webhooks/fal'
     | '/api/public/webhooks/flashpay'
     | '/api/public/webhooks/kie'
+    | '/api/public/webhooks/payment-failed'
+    | '/api/public/webhooks/payment-success'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AbonnementsRoute: typeof AbonnementsRoute
   AdminRoute: typeof AdminRoute
+  AdminChallengeRoute: typeof AdminChallengeRoute
   AdminCreditsRoute: typeof AdminCreditsRoute
   AdminGenerationsRoute: typeof AdminGenerationsRoute
   AdminR2Route: typeof AdminR2Route
@@ -604,6 +692,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRoute
   AvatarAiRoute: typeof AvatarAiRoute
   BoutiqueRoute: typeof BoutiqueRoute
+  ChallengeRoute: typeof ChallengeRoute
   ClonageVideoRoute: typeof ClonageVideoRoute
   ConditionsRoute: typeof ConditionsRoute
   ConditionsPartenairesRoute: typeof ConditionsPartenairesRoute
@@ -626,20 +715,25 @@ export interface RootRouteChildren {
   ParrainageRoute: typeof ParrainageRoute
   PartenairesRoute: typeof PartenairesRoute
   ProfilRoute: typeof ProfilRoute
+  RessourcesRoute: typeof RessourcesRoute
   SignalerRoute: typeof SignalerRoute
   SuiviCommandeRoute: typeof SuiviCommandeRoute
   TableauDeBordRoute: typeof TableauDeBordRoute
   VendeurRoute: typeof VendeurRouteWithChildren
   VoixOffRoute: typeof VoixOffRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  CheckoutSuccessRoute: typeof CheckoutSuccessRoute
   CreateurIdRoute: typeof CreateurIdRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicMcpRoute: typeof ApiPublicMcpRoute
   ApiPublicCronRecoverRoute: typeof ApiPublicCronRecoverRoute
   ApiPublicTiktokCallbackRoute: typeof ApiPublicTiktokCallbackRoute
+  ApiPublicWebhooksCallbackRoute: typeof ApiPublicWebhooksCallbackRoute
   ApiPublicWebhooksFalRoute: typeof ApiPublicWebhooksFalRoute
   ApiPublicWebhooksFlashpayRoute: typeof ApiPublicWebhooksFlashpayRoute
   ApiPublicWebhooksKieRoute: typeof ApiPublicWebhooksKieRoute
+  ApiPublicWebhooksPaymentFailedRoute: typeof ApiPublicWebhooksPaymentFailedRoute
+  ApiPublicWebhooksPaymentSuccessRoute: typeof ApiPublicWebhooksPaymentSuccessRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -663,6 +757,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-challenge': {
+      id: '/admin-challenge'
+      path: '/admin-challenge'
+      fullPath: '/admin-challenge'
+      preLoaderRoute: typeof AdminChallengeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin-credits': {
@@ -712,6 +813,13 @@ declare module '@tanstack/react-router' {
       path: '/boutique'
       fullPath: '/boutique'
       preLoaderRoute: typeof BoutiqueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/challenge': {
+      id: '/challenge'
+      path: '/challenge'
+      fullPath: '/challenge'
+      preLoaderRoute: typeof ChallengeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clonage-video': {
@@ -868,6 +976,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfilRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ressources': {
+      id: '/ressources'
+      path: '/ressources'
+      fullPath: '/ressources'
+      preLoaderRoute: typeof RessourcesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signaler': {
       id: '/signaler'
       path: '/signaler'
@@ -908,6 +1023,13 @@ declare module '@tanstack/react-router' {
       path: '/.well-known/oauth-protected-resource'
       fullPath: '/.well-known/oauth-protected-resource'
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout/success': {
+      id: '/checkout/success'
+      path: '/checkout/success'
+      fullPath: '/checkout/success'
+      preLoaderRoute: typeof CheckoutSuccessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/createur/$id': {
@@ -952,6 +1074,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTiktokCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webhooks/callback': {
+      id: '/api/public/webhooks/callback'
+      path: '/api/public/webhooks/callback'
+      fullPath: '/api/public/webhooks/callback'
+      preLoaderRoute: typeof ApiPublicWebhooksCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/fal': {
       id: '/api/public/webhooks/fal'
       path: '/api/public/webhooks/fal'
@@ -973,6 +1102,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksKieRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webhooks/payment-failed': {
+      id: '/api/public/webhooks/payment-failed'
+      path: '/api/public/webhooks/payment-failed'
+      fullPath: '/api/public/webhooks/payment-failed'
+      preLoaderRoute: typeof ApiPublicWebhooksPaymentFailedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/payment-success': {
+      id: '/api/public/webhooks/payment-success'
+      path: '/api/public/webhooks/payment-success'
+      fullPath: '/api/public/webhooks/payment-success'
+      preLoaderRoute: typeof ApiPublicWebhooksPaymentSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -991,6 +1134,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AbonnementsRoute: AbonnementsRoute,
   AdminRoute: AdminRoute,
+  AdminChallengeRoute: AdminChallengeRoute,
   AdminCreditsRoute: AdminCreditsRoute,
   AdminGenerationsRoute: AdminGenerationsRoute,
   AdminR2Route: AdminR2Route,
@@ -998,6 +1142,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRoute,
   AvatarAiRoute: AvatarAiRoute,
   BoutiqueRoute: BoutiqueRoute,
+  ChallengeRoute: ChallengeRoute,
   ClonageVideoRoute: ClonageVideoRoute,
   ConditionsRoute: ConditionsRoute,
   ConditionsPartenairesRoute: ConditionsPartenairesRoute,
@@ -1020,6 +1165,7 @@ const rootRouteChildren: RootRouteChildren = {
   ParrainageRoute: ParrainageRoute,
   PartenairesRoute: PartenairesRoute,
   ProfilRoute: ProfilRoute,
+  RessourcesRoute: RessourcesRoute,
   SignalerRoute: SignalerRoute,
   SuiviCommandeRoute: SuiviCommandeRoute,
   TableauDeBordRoute: TableauDeBordRoute,
@@ -1027,14 +1173,18 @@ const rootRouteChildren: RootRouteChildren = {
   VoixOffRoute: VoixOffRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  CheckoutSuccessRoute: CheckoutSuccessRoute,
   CreateurIdRoute: CreateurIdRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicMcpRoute: ApiPublicMcpRoute,
   ApiPublicCronRecoverRoute: ApiPublicCronRecoverRoute,
   ApiPublicTiktokCallbackRoute: ApiPublicTiktokCallbackRoute,
+  ApiPublicWebhooksCallbackRoute: ApiPublicWebhooksCallbackRoute,
   ApiPublicWebhooksFalRoute: ApiPublicWebhooksFalRoute,
   ApiPublicWebhooksFlashpayRoute: ApiPublicWebhooksFlashpayRoute,
   ApiPublicWebhooksKieRoute: ApiPublicWebhooksKieRoute,
+  ApiPublicWebhooksPaymentFailedRoute: ApiPublicWebhooksPaymentFailedRoute,
+  ApiPublicWebhooksPaymentSuccessRoute: ApiPublicWebhooksPaymentSuccessRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

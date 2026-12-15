@@ -1,52 +1,44 @@
 import { useState } from "react";
 
-/** Bannière « Bonne année 2027 » en grand format, motion design : texte qui s'anime, confettis, éclat. */
+/** Bannière « Bonne année 2027 » compacte : le texte s'écrit lettre par lettre, flammes et éclats animés. */
 export function NewYearBanner() {
   const [open, setOpen] = useState(true);
   if (!open) return null;
-  const confettis = Array.from({ length: 14 }, (_, i) => i);
+  const lignes = [
+    { texte: "Bonne année", classe: "text-xl font-black text-white", delai: 0 },
+    { texte: "2027", classe: "text-3xl font-black ny-feu", delai: 1.2 },
+  ];
   return (
-    <div className="ny-banner relative mx-auto w-full max-w-2xl overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-[#0b1d3a] via-[#2a0f3d] to-[#3a2a06] px-6 py-7 text-center shadow-[0_0_60px_-12px_rgba(56,189,248,.45)]">
-      <span className="ny-shine pointer-events-none absolute inset-y-0 left-0 w-1/2" aria-hidden />
-      <div className="pointer-events-none absolute inset-0" aria-hidden>
-        {confettis.map((i) => (
-          <span
-            key={i}
-            className="ny-confetti absolute top-0 block h-2 w-2 rounded-sm"
-            style={{
-              left: `${(i * 37) % 100}%`,
-              background: ["#38bdf8", "#f472b6", "#fde047", "#a3e635"][i % 4],
-              animationDelay: `${(i % 7) * 0.35}s`,
-            }}
-          />
+    <div className="ny-banner relative mx-auto flex w-full max-w-xl items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-[#1a0b2e] via-[#2a0f1f] to-[#2b1a05] px-4 py-3">
+      <span className="ny-shine pointer-events-none absolute inset-y-0 left-0 w-1/3" aria-hidden />
+      <div className="relative z-10 flex items-baseline gap-2">
+        {lignes.map((l) => (
+          <span key={l.texte} className={`ny-typo inline-block overflow-hidden whitespace-nowrap ${l.classe}`} style={{ animationDelay: `${l.delai}s` }}>
+            {l.texte}
+          </span>
         ))}
+        <span className="ny-flamme text-lg" aria-hidden>🔥</span>
+        <span className="text-lg" aria-hidden>✨</span>
       </div>
-      <p className="ny-kicker relative z-10 text-xs font-bold uppercase tracking-[0.35em] text-sky-300">Sam Flash · Joyeuse fête</p>
-      <p className="relative z-10 mt-2 text-[44px] font-black leading-none tracking-tight">
-        <span className="ny-word inline-block">Bonne</span>{" "}
-        <span className="ny-word inline-block" style={{ animationDelay: ".15s" }}>année</span>
-      </p>
-      <p className="ny-year relative z-10 mt-1 bg-gradient-to-r from-sky-300 via-pink-300 to-yellow-200 bg-clip-text text-[64px] font-black leading-none text-transparent">
-        2027 ✨
-      </p>
       <button
         type="button"
         onClick={() => setOpen(false)}
         aria-label="Fermer la bannière"
-        className="relative z-10 mt-5 rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-white/80 transition-transform active:scale-95"
+        className="relative z-10 rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 transition-transform active:scale-95"
       >
         Fermer
       </button>
       <style>{`
-        @keyframes ny-shine { 0% { transform: translateX(-120%) } 100% { transform: translateX(260%) } }
-        @keyframes ny-word { from { opacity: 0; transform: translateY(18px) scale(.9) } to { opacity: 1; transform: none } }
-        @keyframes ny-year { 0%,100% { transform: scale(1) } 50% { transform: scale(1.06) } }
-        @keyframes ny-fall { 0% { transform: translateY(-20px) rotate(0deg); opacity: 0 } 15% { opacity: 1 } 100% { transform: translateY(170px) rotate(260deg); opacity: 0 } }
-        .ny-shine { background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.22) 50%, transparent 70%); animation: ny-shine 3.4s ease-in-out infinite; }
-        .ny-word { animation: ny-word .8s cubic-bezier(.2,.8,.2,1) both; }
-        .ny-year { animation: ny-word .9s .3s cubic-bezier(.2,.8,.2,1) both, ny-year 2.4s 1.2s ease-in-out infinite; }
-        .ny-confetti { animation: ny-fall 3.2s linear infinite; }
-        @media (prefers-reduced-motion: reduce) { .ny-shine, .ny-word, .ny-year, .ny-confetti { animation: none } }
+        @keyframes ny-typo { from { width: 0 } to { width: 100% } }
+        @keyframes ny-shine { 0% { transform: translateX(-120%) } 100% { transform: translateX(330%) } }
+        @keyframes ny-feu { 0%,100% { background-position: 0% 50% } 50% { background-position: 100% 50% } }
+        @keyframes ny-flamme { 0%,100% { transform: scale(1) translateY(0) } 50% { transform: scale(1.18) translateY(-2px) } }
+        .ny-typo { width: 0; animation: ny-typo 1s steps(11, end) forwards; }
+        .ny-typo:nth-child(2) { animation-name: ny-typo; animation-duration: .9s; animation-timing-function: steps(4, end); }
+        .ny-feu { background: linear-gradient(90deg, #fde047, #f97316, #ef4444, #fde047); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ny-feu 2.6s ease-in-out infinite; }
+        .ny-shine { background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.2) 50%, transparent 70%); animation: ny-shine 3s ease-in-out infinite; }
+        .ny-flamme { display: inline-block; animation: ny-flamme 1.2s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .ny-typo, .ny-feu, .ny-shine, .ny-flamme { animation: none; width: auto } }
       `}</style>
     </div>
   );

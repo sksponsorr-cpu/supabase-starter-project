@@ -272,7 +272,6 @@ export function CheckoutSheet({
                     <span className="text-emerald-300">›</span>
                   </button>
                 ))}
-                {methods.length === 0 && !error && <p className="text-sm text-muted-foreground">Aucun opérateur disponible pour ce pays.</p>}
               </div>
             )}
             <button

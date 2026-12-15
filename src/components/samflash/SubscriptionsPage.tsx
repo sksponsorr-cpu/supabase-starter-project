@@ -3,17 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, Globe2, Sparkles } from "lucide-react";
 import { listPrices, quotePrice, type PriceRow } from "@/lib/payments.functions";
 import { SUPPORTED_COUNTRIES, getFlagEmoji, formatLocalAmount, findCountry } from "@/lib/payments/countries";
-import { PROMO_BANNER } from "@/lib/promo-banner";
+import { AVANTAGES } from "@/lib/plan-features";
 import { CheckoutSheet } from "@/components/samflash/CheckoutSheet";
 
 type Period = "monthly" | "yearly";
-type Quote = { amountLocal: number; currency: string; discountPercent: number; discountEur: number; credits: number };
-
-/** Points forts par offre (identifiant product_prices). Le reste vient de la base. */
-const FEATURES: Record<string, string[]> = {
-  base: ["Veo 3.1 toute durée, 720p", "Grok Imagine inclus", "Clonage vidéo"],
-  plus: ["Tous les modèles, dont Seedance", "Export 1080p", "Priorité de génération"],
-};
+type Quote = { amountLocal: number; originalLocal: number | null; currency: string; discountPercent: number; discountEur: number; credits: number };
 
 /** Couleurs des cartes, dans l'ordre des offres (la première est bleue, la deuxième verte, la troisième jaune). */
 const TEINTES = [
@@ -40,6 +34,7 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
   const [actif, setActif] = useState(0);
   const piste = useRef<HTMLDivElement>(null);
 
+  const maxReduction = Math.max(0, ...Object.values(quotes).map((q) => q?.discountPercent ?? 0));
   const pays = findCountry(country);
   const manuel = !!pays?.manual;
 
@@ -82,9 +77,9 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
   return (
     <div className="min-h-screen bg-[#05060b] text-white">
       <main className="mx-auto max-w-md px-4 pb-24 pt-6">
-        {PROMO_BANNER.enabled && (
+        {maxReduction > 0 && (
           <p className="text-center text-sm font-semibold text-white/80">
-            {PROMO_BANNER.title} <span className="font-black text-[#c8f04a]">jusqu'à -{PROMO_BANNER.percent}%</span>
+            Réduction sur les forfaits <span className="font-black text-[#c8f04a]">jusqu'à -{maxReduction}%</span>
           </p>
         )}
 
@@ -112,8 +107,8 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
               className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-sm font-bold transition-colors ${period === p ? "bg-white text-black" : "text-white/60"}`}
             >
               {p === "monthly" ? "Mensuel" : "Annuel"}
-              {p === "yearly" && PROMO_BANNER.enabled && (
-                <span className="rounded-md bg-[#ff2d55] px-1.5 py-0.5 text-[10px] font-black text-white">-{PROMO_BANNER.percent}%</span>
+              {p === "yearly" && maxReduction > 0 && (
+                <span className="rounded-md bg-[#ff2d55] px-1.5 py-0.5 text-[10px] font-black text-white">-{maxReduction}%</span>
               )}
             </button>
           ))}
@@ -142,7 +137,6 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
                   const sombre = i !== 1;
                   const texte = sombre ? "text-white" : "text-[#11170a]";
                   const doux = sombre ? "text-white/60" : "text-[#11170a]/70";
-                  const points = FEATURES[r.id] ?? ["Tous les outils IA", "Crédits renouvelés chaque mois"];
                   return (
                     <article key={r.id} className={`relative w-[82%] shrink-0 snap-center overflow-hidden rounded-[28px] p-6 ${t.carte} ${texte}`}>
                       {i === 1 && (
@@ -155,10 +149,18 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
 
                       <div className="mt-6 min-h-[64px]">
                         {q ? (
-                          <p className="text-[34px] font-black tracking-tight">
-                            {formatLocalAmount(q.amountLocal, q.currency)}
-                            <span className={`ml-1 text-sm font-medium ${doux}`}>/ {period === "yearly" ? "an" : "mois"}</span>
-                          </p>
+                          <>
+                            {q.discountPercent > 0 && q.originalLocal != null && (
+                              <p className={`text-base line-through ${doux}`}>{formatLocalAmount(q.originalLocal, q.currency)}</p>
+                            )}
+                            <p className="text-[34px] font-black tracking-tight">
+                              {formatLocalAmount(q.amountLocal, q.currency)}
+                              <span className={`ml-1 text-sm font-medium ${doux}`}>/ {period === "yearly" ? "an" : "mois"}</span>
+                            </p>
+                            {q.discountPercent > 0 && (
+                              <p className="mt-1 text-xs font-bold text-[#c8f04a]">Réduction de {q.discountPercent} %</p>
+                            )}
+                          </>
                         ) : (
                           <p className={`text-sm ${doux}`}>{manuel ? "Prix sur demande" : raisons[r.id] || "Prix en cours de calcul…"}</p>
                         )}
@@ -181,10 +183,14 @@ export function SubscriptionsPage({ initialPlan }: { initialPlan?: string }) {
                             {q.credits.toLocaleString("fr-FR")} crédits / mois
                           </li>
                         )}
-                        {points.map((f) => (
-                          <li key={f} className={`flex items-start gap-2 text-sm ${doux}`}>
+                        {(AVANTAGES[r.id] ?? []).map((f) => (
+                          <li key={f.titre} className={`flex items-start gap-2 text-sm ${doux}`}>
                             <Check className="mt-0.5 h-4 w-4 shrink-0" />
-                            {f}
+                            <span>
+                              {f.titre}
+                              {f.bientot && <span className="ml-1 rounded bg-white/15 px-1 text-[10px] font-bold">Bientôt</span>}
+                              {f.sous && <span className="block text-xs opacity-70">{f.sous}</span>}
+                            </span>
                           </li>
                         ))}
                       </ul>
