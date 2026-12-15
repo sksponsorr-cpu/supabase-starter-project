@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Loader2, Smartphone, X, AlertTriangle, ExternalLink } from "lucide-react";
-import { listPaymentMethods, quotePrice, startPayment, getOrderStatus } from "@/lib/payments.functions";
+import { listPaymentMethods, quotePrice, startPayment, getOrderStatus, signalerPaiementBloque } from "@/lib/payments.functions";
 import { SUPPORTED_COUNTRIES, formatLocalAmount, getFlagEmoji, normalizeMobile, findCountry, mobileForFlashpay } from "@/lib/payments/countries";
 import { SUPPORT_WHATSAPP } from "@/lib/support";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,6 +39,8 @@ export function CheckoutSheet({
   const fetchQuote = useServerFn(quotePrice);
   const pay = useServerFn(startPayment);
   const fetchStatus = useServerFn(getOrderStatus);
+  const fetchSignal = useServerFn(signalerPaiementBloque);
+  const relancer = () => { if (transactionId) fetchSignal({ data: { transactionId } }).catch(() => {}); };
 
   const initialCountry = countryCode && findCountry(countryCode) ? countryCode : "";
   const [step, setStep] = useState<Step>(initialCountry ? "method" : "country");
@@ -136,6 +138,7 @@ export function CheckoutSheet({
         }
         if (r.status === "failed" || r.status === "cancelled" || r.status === "expired") {
           setError(r.status === "expired" ? "Le délai de confirmation est dépassé." : "Paiement non abouti.");
+          relancer();
           setStep("failed");
           return;
         }
@@ -143,7 +146,8 @@ export function CheckoutSheet({
         // on réessaie
       }
       if (tries >= POLL_MAX) {
-        setError("Nous n'avons pas encore reçu la confirmation. Votre paiement sera pris en compte dès validation.");
+        setError("Votre paiement est toujours en attente de confirmation. Un e-mail vous a été envoyé avec la marche à suivre.");
+        relancer();
         setStep("failed");
         return;
       }
@@ -390,6 +394,7 @@ export function CheckoutSheet({
             <AlertTriangle className="h-10 w-10 text-amber-300" />
             <p className="text-sm">{error ?? "Paiement non abouti."}</p>
             <button type="button" onClick={() => { setStep("details"); setError(null); }} className="rounded-full border border-white/15 px-6 py-3 text-sm font-semibold">Réessayer</button>
+            <a href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`Bonjour, mon paiement Sam Flash n'a pas abouti. Référence : ${transactionId ?? ""}`)}`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-emerald-300 underline underline-offset-2">Contacter le support</a>
           </div>
         )}
 

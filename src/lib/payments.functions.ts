@@ -317,3 +317,50 @@ export const getPublicOrderStatus = createServerFn({ method: "POST" })
       order: { ...order, status: next, provider_message: remote.data.status, planLabel },
     };
   });
+
+/**
+ * Relance le client par e-mail, une seule fois, si le paiement a échoué
+ * ou reste en attente depuis plus de 5 minutes. Le statut doit d'abord avoir été vérifié
+ * (getOrderStatus) : cette fonction ne fait que prévenir le client.
+ */
+export const signalerPaiementBloque = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { transactionId: string }) => input)
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: order } = await db
+      .from("payment_orders")
+      .select("id, status, created_at, relance_envoyee_at")
+      .eq("id", data.transactionId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!order) return { ok: false as const, message: "Commande introuvable." };
+    if (order.relance_envoyee_at) return { ok: true as const, sent: false as const };
+
+    const bloque = order.status === "failed" || order.status === "cancelled" || order.status === "expired";
+    const attenteLongue =
+      order.status === "pending" && Date.now() - new Date(order.created_at).getTime() >= 5 * 60 * 1000;
+    if (!bloque && !attenteLongue) return { ok: false as const, message: "Aucune relance nécessaire." };
+
+    const email = String((context.claims as { email?: string }).email ?? "");
+    if (!email) return { ok: false as const, message: "E-mail du compte introuvable." };
+
+    const { sendBrevoEmail } = await import("@/lib/services/brevo.server");
+    const { SUPPORT_WHATSAPP } = await import("@/lib/support");
+    const texteSupport = `Bonjour, mon paiement Sam Flash n'a pas abouti. Référence : ${order.id}`;
+    const lien = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(texteSupport)}`;
+    const motif = bloque
+      ? "Votre paiement n'a pas abouti."
+      : "Votre paiement est toujours en attente de confirmation depuis plus de 5 minutes.";
+    const html = `<p>${motif}</p><p>Référence : <strong>${order.id}</strong></p><p>Vous pouvez réessayer depuis Sam Flash, ou contacter le support :</p><p><a href="${lien}">Contacter le support sur WhatsApp</a></p>`;
+    const envoi = await sendBrevoEmail({
+      to: [{ email }],
+      subject: "Sam Flash : votre paiement",
+      htmlContent: html,
+      textContent: `${motif} Référence : ${order.id}. Support WhatsApp : ${lien}`,
+    });
+    if (!envoi.ok) return { ok: false as const, message: "Relance impossible pour le moment." };
+
+    await db.from("payment_orders").update({ relance_envoyee_at: new Date().toISOString() }).eq("id", order.id);
+    return { ok: true as const, sent: true as const };
+  });
