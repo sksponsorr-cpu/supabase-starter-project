@@ -142,6 +142,9 @@ export const startPayment = createServerFn({ method: "POST" })
     mode: "direct" | "hosted" | "manual";
     paymentMethod?: string;
     name?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
     mobile?: string;
   }) => input)
   .handler(async ({ data, context }) => {
@@ -149,6 +152,11 @@ export const startPayment = createServerFn({ method: "POST" })
     const quote = await computeQuote(data.productId, data.countryCode, period);
     if (!quote.ok) return quote;
     if (quote.amountLocal <= 0) return { ok: false as const, message: "Montant invalide." };
+
+    const compte = String((context.claims as { email?: string }).email ?? "").toLowerCase();
+    if (data.mode !== "manual" && data.email && data.email.trim().toLowerCase() !== compte) {
+      return { ok: false as const, message: "L'e-mail doit être celui de votre compte." };
+    }
 
     const orderId = `sf-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
     const db = await admin();
@@ -163,6 +171,7 @@ export const startPayment = createServerFn({ method: "POST" })
       credits: quote.credits,
       mode: data.mode,
       status: data.mode === "manual" ? "awaiting_manual" : "pending",
+      payer_email: data.email?.trim().toLowerCase() ?? null,
     });
     if (insertError) return { ok: false as const, message: "Commande impossible à créer." };
     if (data.mode === "manual") {

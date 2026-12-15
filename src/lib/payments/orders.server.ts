@@ -8,9 +8,17 @@ const db = supabaseAdmin as any;
  * Le passage à « paid » est atomique : deux appels simultanés ne livrent pas deux fois.
  */
 export async function applyPaidOrder(orderId: string): Promise<boolean> {
-  const { data: order } = await db.from("payment_orders").select("id, user_id, credits, status").eq("id", orderId).maybeSingle();
+  const { data: order } = await db.from("payment_orders").select("id, user_id, credits, status, payer_email").eq("id", orderId).maybeSingle();
   if (!order) return false;
   if (order.status === "paid") return true;
+  // Vérification : l'e-mail saisi au paiement doit être celui du compte qui reçoit les crédits.
+  if (order.payer_email) {
+    const { data: compte } = await supabaseAdmin.auth.admin.getUserById(order.user_id);
+    if ((compte?.user?.email ?? "").toLowerCase() !== String(order.payer_email).toLowerCase()) {
+      console.error("[PAIEMENT] e-mail différent du compte, activation refusée", orderId);
+      return false;
+    }
+  }
 
   const { data: claimed } = await db
     .from("payment_orders")

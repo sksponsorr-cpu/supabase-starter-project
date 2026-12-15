@@ -46,7 +46,13 @@ export function CheckoutSheet({
   const [methods, setMethods] = useState<Method[]>([]);
   const [loadingMethods, setLoadingMethods] = useState(false);
   const [method, setMethod] = useState<Method | null>(null);
-  const [name, setName] = useState("");
+  const [prenom, setPrenom] = useState("");
+  const [nomFamille, setNomFamille] = useState("");
+  const [email, setEmail] = useState("");
+  const { user } = useAuth();
+  useEffect(() => { if (user?.email && !email) setEmail(user.email); }, [user?.email]);
+  const emailValide = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const memeCompte = !!user?.email && email.trim().toLowerCase() === user.email.toLowerCase();
   const [mobile, setMobile] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -127,7 +133,8 @@ export function CheckoutSheet({
   }, [step, transactionId, fetchStatus, credits, quote?.credits]);
 
   async function submitDirect() {
-    if (!method || !name.trim() || !normalized) return;
+    if (!method || !prenom.trim() || !nomFamille.trim() || !normalized || !emailValide) return;
+    if (!memeCompte) { setError("L'e-mail doit être celui de votre compte."); return; }
     setBusy(true);
     setError(null);
     try {
@@ -138,7 +145,10 @@ export function CheckoutSheet({
           period,
           mode: "direct",
           paymentMethod: method.code,
-          name: name.trim(),
+          name: `${prenom.trim()} ${nomFamille.trim()}`,
+          firstName: prenom.trim(),
+          lastName: nomFamille.trim(),
+          email: email.trim(),
           mobile: normalized.international,
         },
       });
@@ -301,12 +311,28 @@ export function CheckoutSheet({
           <div className="relative z-10 mt-6 animate-[ck-in_.45s_ease_both] space-y-4">
             <h3 className="text-lg font-bold">Vos coordonnées</h3>
             <p className="text-sm text-muted-foreground">{method?.label} · {countryInfo?.name}</p>
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                value={prenom}
+                onChange={(e) => setPrenom(e.target.value)}
+                placeholder="Prénom"
+                className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
+              />
+              <input
+                value={nomFamille}
+                onChange={(e) => setNomFamille(e.target.value)}
+                placeholder="Nom"
+                className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
+              />
+            </div>
             <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nom complet du payeur"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              inputMode="email"
+              placeholder="E-mail de votre compte"
               className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
             />
+            {email && !memeCompte && <p className="text-xs text-red-400">Utilisez l'e-mail de votre compte pour que l'abonnement soit activé.</p>}
             <input
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
@@ -318,7 +344,7 @@ export function CheckoutSheet({
             <button
               type="button"
               onClick={submitDirect}
-              disabled={busy || !name.trim() || !normalized || !quote}
+              disabled={busy || !prenom.trim() || !nomFamille.trim() || !normalized || !emailValide || !memeCompte || !quote}
               className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black transition-transform disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
