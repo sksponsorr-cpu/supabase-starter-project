@@ -173,7 +173,7 @@ export const startPayment = createServerFn({ method: "POST" })
       status: data.mode === "manual" ? "awaiting_manual" : "pending",
       payer_email: data.email?.trim().toLowerCase() ?? null,
     });
-    if (insertError) return { ok: false as const, message: "Commande impossible à créer." };
+    if (insertError) return { ok: false as const, message: `Commande impossible à créer : ${insertError.message}` };
     if (data.mode === "manual") {
       return { ok: true as const, transactionId: orderId, checkoutUrl: null, status: "awaiting_manual" as const, credits: quote.credits };
     }
