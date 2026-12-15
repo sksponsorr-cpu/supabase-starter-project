@@ -22,7 +22,6 @@ import { updateProjectTitle } from "@/lib/project.functions";
 import { PromptBar } from "@/components/samflash/PromptBar";
 import { SafeBoundary } from "@/components/samflash/SafeBoundary";
 import { ProfilePicker } from "@/components/samflash/ProfilePicker";
-import { useSellerMode } from "@/lib/seller-mode";
 import { WelcomeGate } from "@/components/samflash/WelcomeGate";
 import { SubscriptionsPage } from "@/components/samflash/SubscriptionsPage";
 import { NotificationBell } from "@/components/samflash/NotificationBell";
@@ -95,7 +94,6 @@ function AppFeedInner() {
   const startJob = useServerFn(startAiJob);
   const [recreateBusy, setRecreateBusy] = useState(false);
   const [recreateError, setRecreateError] = useState<string | null>(null);
-  const sellerMode = useSellerMode();
   const { t } = useI18n();
   const { session, loading, profile } = useAuth();
   const prefs = usePrefs();
@@ -277,7 +275,7 @@ function AppFeedInner() {
         />
         </SafeBoundary>
 
-        {!sellerMode && (
+        {(
         <section className="mt-4 sm:mt-8 px-2 sm:px-4 pb-20">
         <div className="flex items-center gap-2 px-2 sm:px-4 mb-4">
           <h1 className="text-base sm:text-lg md:text-xl font-semibold">{t("myCreations")}</h1>

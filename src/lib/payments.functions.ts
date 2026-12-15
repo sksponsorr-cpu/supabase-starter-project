@@ -71,17 +71,26 @@ export const listPaymentMethods = createServerFn({ method: "GET" })
     const { flashpayRequest } = await import("@/lib/services/flashpay.server");
     const r = await flashpayRequest(`/payment-methods?country_code=${country.code}`);
     if (!r.ok) return { ok: false as const, message: r.json?.message ?? "Moyens de paiement indisponibles." };
+    // Forme documentée : { payment_methods: [{ payment_method, label }] }. On accepte aussi l'ancienne forme.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const list: any[] = Array.isArray(r.json?.data) ? r.json.data : (r.json?.data?.methods ?? []);
+    const json: any = r.json ?? {};
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const list: any[] = Array.isArray(json.payment_methods)
+      ? json.payment_methods
+      : Array.isArray(json.data)
+        ? json.data
+        : (json.data?.methods ?? json.data?.payment_methods ?? []);
     return {
       ok: true as const,
-      methods: list.map((m) => ({
-        code: String(m.code ?? m.id ?? m.name),
-        label: String(m.label ?? m.name ?? m.code ?? m.id),
-        mobileFormat: (m.mobile_format ?? null) as string | null,
-        length: (m.length ?? null) as number | null,
-        prefix: (m.prefix ?? null) as string | null,
-      })),
+      methods: list
+        .map((m) => ({
+          code: String(m.payment_method ?? m.code ?? m.id ?? m.name ?? ""),
+          label: String(m.label ?? m.payment_method ?? m.name ?? m.code ?? ""),
+          mobileFormat: (m.mobile_format ?? null) as string | null,
+          length: (m.length ?? null) as number | null,
+          prefix: (m.prefix ?? null) as string | null,
+        }))
+        .filter((m) => m.code.length > 0),
     };
   });
 

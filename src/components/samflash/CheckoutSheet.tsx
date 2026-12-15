@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Loader2, Smartphone, X, AlertTriangle, ExternalLink } from "lucide-react";
 import { listPaymentMethods, quotePrice, startPayment, getOrderStatus } from "@/lib/payments.functions";
-import { SUPPORTED_COUNTRIES, formatLocalAmount, getFlagEmoji, normalizeMobile, findCountry } from "@/lib/payments/countries";
+import { SUPPORTED_COUNTRIES, formatLocalAmount, getFlagEmoji, normalizeMobile, findCountry, mobileForFlashpay } from "@/lib/payments/countries";
 import { SUPPORT_WHATSAPP } from "@/lib/support";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -49,8 +49,16 @@ export function CheckoutSheet({
   const [prenom, setPrenom] = useState("");
   const [nomFamille, setNomFamille] = useState("");
   const [email, setEmail] = useState("");
-  const { user } = useAuth();
-  useEffect(() => { if (user?.email && !email) setEmail(user.email); }, [user?.email]);
+  const { user, profile } = useAuth();
+  useEffect(() => { if (user?.email) setEmail(user.email); }, [user?.email]);
+  // Nom et prénom pré-remplis depuis le compte (modifiables).
+  useEffect(() => {
+    const full = (profile?.full_name ?? "").trim();
+    if (!full) return;
+    const parts = full.split(/\s+/);
+    if (!prenom) setPrenom(parts[0] ?? "");
+    if (!nomFamille) setNomFamille(parts.slice(1).join(" "));
+  }, [profile?.full_name]);
   const emailValide = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const memeCompte = !!user?.email && email.trim().toLowerCase() === user.email.toLowerCase();
   const [mobile, setMobile] = useState("");
@@ -162,7 +170,7 @@ export function CheckoutSheet({
           firstName: prenom.trim(),
           lastName: nomFamille.trim(),
           email: email.trim(),
-          mobile: normalized.international,
+          mobile: mobileForFlashpay(countryInfo!, normalized!),
         },
       });
       if (!r.ok) {
@@ -284,6 +292,11 @@ export function CheckoutSheet({
                 ))}
               </div>
             )}
+            {!loadingMethods && methods.length === 0 && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                Aucun opérateur mobile n'est disponible pour ce pays pour le moment. Choisissez un autre pays ou réessayez plus tard.
+              </p>
+            )}
           </div>
         )}
 
@@ -317,7 +330,7 @@ export function CheckoutSheet({
             </div>
             <input
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              readOnly
               inputMode="email"
               placeholder="E-mail de votre compte"
               className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"

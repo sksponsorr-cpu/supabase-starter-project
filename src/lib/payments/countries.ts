@@ -93,3 +93,14 @@ export function operatorPrefixes(countryCode: string, methodLabel: string): stri
   return rule ? rule.prefixes : null;
 }
 
+/** Pays où FlashPay exige l'indicatif dans le champ « mobile ». Ailleurs, il complète le numéro local. */
+const MOBILE_WITH_DIAL = new Set(["TZ", "UG", "SL", "ZM"]);
+
+/** Valeur du champ « mobile » envoyée à FlashPay, selon la documentation de leur API. */
+export function mobileForFlashpay(
+  country: SupportedCountry,
+  normalized: { local: string; international: string },
+): string {
+  return MOBILE_WITH_DIAL.has(country.code) ? normalized.international : normalized.local;
+}
+
