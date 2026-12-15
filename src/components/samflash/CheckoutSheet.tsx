@@ -195,24 +195,6 @@ export function CheckoutSheet({
     }
   }
 
-  async function submitHosted() {
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await pay({ data: { productId, countryCode: country, period, mode: "hosted", name: `${prenom.trim()} ${nomFamille.trim()}`, firstName: prenom.trim(), lastName: nomFamille.trim(), email: email.trim() } });
-      if (!r.ok) {
-        setError(r.message);
-        return;
-      }
-      if (r.checkoutUrl) window.location.href = r.checkoutUrl;
-      else setError("La page de paiement n'a pas pu être ouverte.");
-    } catch {
-      setError("Connexion impossible. Réessayez.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const back = () => {
     setError(null);
     if (step === "manual") setStep("country");
@@ -302,14 +284,6 @@ export function CheckoutSheet({
                 ))}
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => { setMethod(null); setStep("details"); }}
-              disabled={busy || !quote}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-3 text-sm font-semibold transition-colors hover:border-emerald-400/60 disabled:opacity-50"
-            >
-              <ExternalLink className="h-4 w-4" /> Continuer vers la page sécurisée
-            </button>
           </div>
         )}
 
@@ -360,8 +334,8 @@ export function CheckoutSheet({
             {method && mobileErreur && <p className="text-xs text-red-400">{mobileErreur}</p>}
             <button
               type="button"
-              onClick={method ? submitDirect : submitHosted}
-              disabled={busy || !prenom.trim() || !nomFamille.trim() || !emailValide || !memeCompte || !quote || (!!method && !normalized) || !!mobileErreur}
+              onClick={submitDirect}
+              disabled={busy || !method || !prenom.trim() || !nomFamille.trim() || !emailValide || !memeCompte || !quote || !normalized || !!mobileErreur}
               className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black transition-transform disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

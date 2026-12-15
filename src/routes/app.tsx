@@ -266,7 +266,6 @@ function AppFeedInner() {
         <ProfilePicker />
         <WelcomeGate />
         <CommunityInvite />
-        {!sellerMode && (
         <SafeBoundary name="Barre de saisie">
         <PromptBar
           onStart={(p) => setPending(p)}
@@ -277,7 +276,6 @@ function AppFeedInner() {
           prefill={prefill}
         />
         </SafeBoundary>
-        )}
 
         {!sellerMode && (
         <section className="mt-4 sm:mt-8 px-2 sm:px-4 pb-20">
