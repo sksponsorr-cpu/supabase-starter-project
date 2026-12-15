@@ -73,6 +73,19 @@ export function CheckoutSheet({
     }
   }, [mobile, countryInfo]);
 
+  // Numéro refusé si la longueur ou le préfixe de l'opérateur ne correspond pas.
+  const mobileErreur = useMemo(() => {
+    if (!method || !normalized) return null;
+    const chiffres = normalized.local;
+    if (method.length && chiffres.length !== method.length) return `Le numéro doit comporter ${method.length} chiffres pour ${method.label}.`;
+    if (!method.length && (chiffres.length < 8 || chiffres.length > 12)) return "Numéro incomplet ou trop long.";
+    if (method.prefix) {
+      const prefixes = method.prefix.split(",").map((x) => x.trim()).filter(Boolean);
+      if (prefixes.length && !prefixes.some((p) => chiffres.startsWith(p))) return `Le numéro doit commencer par ${prefixes.join(" ou ")} pour ${method.label}.`;
+    }
+    return null;
+  }, [method, normalized]);
+
   // Prix et moyens de paiement quand le pays change
   useEffect(() => {
     if (!country) return;
@@ -289,6 +302,14 @@ export function CheckoutSheet({
                 ))}
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => { setMethod(null); setStep("details"); }}
+              disabled={busy || !quote}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-3 text-sm font-semibold transition-colors hover:border-emerald-400/60 disabled:opacity-50"
+            >
+              <ExternalLink className="h-4 w-4" /> Continuer vers la page sécurisée
+            </button>
           </div>
         )}
 
@@ -335,11 +356,12 @@ export function CheckoutSheet({
               placeholder={countryInfo ? `+${countryInfo.dial} numéro mobile` : "Numéro mobile"}
               className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
             />}
-            {method && normalized && <p className="text-xs text-emerald-300">Numéro : {normalized.international}</p>}
+            {method && normalized && !mobileErreur && <p className="text-xs text-emerald-300">Numéro : {normalized.international}</p>}
+            {method && mobileErreur && <p className="text-xs text-red-400">{mobileErreur}</p>}
             <button
               type="button"
-              onClick={submitDirect}
-              disabled={busy || !method || !prenom.trim() || !nomFamille.trim() || !emailValide || !memeCompte || !quote || !normalized}
+              onClick={method ? submitDirect : submitHosted}
+              disabled={busy || !prenom.trim() || !nomFamille.trim() || !emailValide || !memeCompte || !quote || (!!method && !normalized) || !!mobileErreur}
               className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black transition-transform disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -370,6 +392,12 @@ export function CheckoutSheet({
           </div>
         )}
 
+        {(step === "method" && !countryInfo?.manual) || step === "details" ? (
+          <p className="relative z-10 mt-4 text-center text-xs text-muted-foreground">
+            Paiement sécurisé avec{" "}
+            <a href="https://flasshpay.my" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-300 underline underline-offset-2">flasshpay.my</a>
+          </p>
+        ) : null}
         {step === "failed" && (
           <div className="relative z-10 mt-8 flex flex-col items-center gap-4 text-center animate-[ck-in_.5s_ease_both]">
             <AlertTriangle className="h-10 w-10 text-amber-300" />

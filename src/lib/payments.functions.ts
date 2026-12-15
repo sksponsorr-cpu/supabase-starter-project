@@ -195,6 +195,9 @@ export const startPayment = createServerFn({ method: "POST" })
         body: {
           ...base,
           checkout: "hosted",
+          customer: { first_name: data.firstName ?? "", last_name: data.lastName ?? "", email: data.email ?? "" },
+          payer_name: data.name ?? "",
+          payer_email: data.email ?? "",
           callback_url: `${origin}/app?order=${orderId}`,
           failed_callback_url: `${origin}/app?order=${orderId}&status=failed`,
         },
@@ -206,7 +209,7 @@ export const startPayment = createServerFn({ method: "POST" })
       }
       response = await flashpayRequest("/collections", {
         method: "POST",
-        body: { ...base, payment_method: data.paymentMethod, name: data.name, mobile: data.mobile, ...(data.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) ? { email: data.email } : {}) },
+        body: { ...base, payment_method: data.paymentMethod, name: data.name, mobile: data.mobile },
       });
     }
 
