@@ -647,6 +647,7 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
   // Coût affiché à côté du bouton d'envoi (même calcul que celui du serveur quand le modèle est tarifé).
   const creatorSel = useCreatorSelection();
   const costSeconds = (mode === "video" ? (Number(dur.replace(/\D/g, "")) || 5) : 0);
+  const soldeCredits = useAuth().profile?.credits_balance ?? null;
   let costCredits: number | null = null;
   try {
     if (mode === "video" && creatorSel.active && isPricedModel(creatorSel.modelId)) {
@@ -726,6 +727,16 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
                 : undefined
           }
         />
+      )}
+
+      {costCredits !== null && soldeCredits !== null && soldeCredits < costCredits && (
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-red-400">Crédits insuffisants</p>
+            <p className="text-xs text-muted-foreground">Cette génération demande {costCredits} crédits. Vous en avez {soldeCredits}.</p>
+          </div>
+          <a href="/abonnements" className="shrink-0 rounded-full bg-white px-4 py-2 text-xs font-bold text-black">Ajouter des crédits</a>
+        </div>
       )}
 
       <div
@@ -979,7 +990,8 @@ export function PromptBar({ onStart, onCancelReady, onSettled, onGenerated, onQu
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#d4ff00] opacity-70" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d4ff00]" />
           </span>
-          Passer en mode vendeur
+          <span className="text-white/80">Mode vendeur</span>
+          <span className="text-[#d4ff00]">Activer &rsaquo;</span>
         </span>
       </button>
 
