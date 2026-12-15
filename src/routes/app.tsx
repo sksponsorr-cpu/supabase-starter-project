@@ -250,19 +250,17 @@ function AppFeedInner() {
         )}
 
         <div className="pt-16 md:pt-0 mt-4 md:mt-12 flex flex-col items-center px-4">
-          <h1 className="sf-titre-anime text-xl sm:text-2xl md:text-3xl font-bold tracking-tight mb-2 text-center">
-            {"Monétise tes idées avec Sam Flash".split(" ").map((mot, i) => (
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight mb-2 text-center">
+            {"Monétisez vos idées avec l'IA".split(" ").map((mot, i) => (
               <span key={i} className="sf-mot inline-block" style={{ animationDelay: `${i * 0.12}s` }}>{mot}&nbsp;</span>
             ))}
           </h1>
           <style>{`
-            @keyframes sf-mot { from { opacity: 0; transform: translateY(14px) scale(.96); filter: blur(6px) } to { opacity: 1; transform: none; filter: none } }
+            @keyframes sf-mot { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }
             @keyframes sf-brille { 0% { background-position: 0% 50% } 100% { background-position: 200% 50% } }
             .sf-mot { animation: sf-mot .7s cubic-bezier(.2,.8,.2,1) both; }
-            .sf-titre-anime { background: linear-gradient(90deg, #ffffff, #d4ff00, #ffffff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sf-brille 4s linear infinite; }
             @media (prefers-reduced-motion: reduce) { .sf-mot, .sf-titre-anime { animation: none; color: inherit; background: none; } }
           `}</style>
-          <p className="text-muted-foreground mb-6 md:mb-8 text-center text-[11px] sm:text-xs md:text-sm">Décrivez votre idée et laissez l'IA faire la magie.</p>
         </div>
 
         <ProfilePicker />

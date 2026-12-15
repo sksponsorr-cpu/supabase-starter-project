@@ -153,6 +153,11 @@ export const startPayment = createServerFn({ method: "POST" })
     if (!quote.ok) return quote;
     if (quote.amountLocal <= 0) return { ok: false as const, message: "Montant invalide." };
 
+    const compte = String((context.claims as { email?: string }).email ?? "").toLowerCase();
+    if (data.mode !== "manual" && data.email && data.email.trim().toLowerCase() !== compte) {
+      return { ok: false as const, message: "L'e-mail doit être celui de votre compte." };
+    }
+
     const orderId = `sf-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
     const db = await admin();
     const { error: insertError } = await db.from("payment_orders").insert({
@@ -166,8 +171,9 @@ export const startPayment = createServerFn({ method: "POST" })
       credits: quote.credits,
       mode: data.mode,
       status: data.mode === "manual" ? "awaiting_manual" : "pending",
+      payer_email: data.email?.trim().toLowerCase() ?? null,
     });
-    if (insertError) return { ok: false as const, message: "Commande impossible à créer." };
+    if (insertError) return { ok: false as const, message: `Commande impossible à créer : ${insertError.message}` };
     if (data.mode === "manual") {
       return { ok: true as const, transactionId: orderId, checkoutUrl: null, status: "awaiting_manual" as const, credits: quote.credits };
     }
