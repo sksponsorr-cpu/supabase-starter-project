@@ -386,7 +386,7 @@ export function CheckoutSheet({
           </div>
         )}
 
-        {error && step !== "failed" && <p className="relative z-10 mt-4 text-center text-sm text-destructive">{error}</p>}
+        {error && !countryInfo?.manual && step !== "failed" && <p className="relative z-10 mt-4 text-center text-sm text-destructive">{error}</p>}
       </div>
 
       <style>{`
