@@ -224,7 +224,7 @@ export const startPayment = createServerFn({ method: "POST" })
       }
       response = await flashpayRequest("/collections", {
         method: "POST",
-        body: { ...base, payment_method: data.paymentMethod, name: data.name, mobile: data.mobile },
+        body: { ...base, payment_method: data.paymentMethod, name: data.name, mobile: data.mobile, pass_digital_charge: false },
       });
     }
 
