@@ -371,18 +371,27 @@ export const listAdminOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AdminOrder[]> => {
     await assertAdmin(context);
-    const { data } = await context.supabase
-      .from("orders")
-      .select(
-        "transaction_id, status, amount_eur, amount_local, currency, country_code, payment_method, customer_email, created_at",
-      )
+    // Paiements FlashPay actuels (payment_orders). Lecture avec les droits administrateur :
+    // la politique de sécurité ne laisse voir à chacun que ses propres commandes.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = supabaseAdmin as any;
+    const { data } = await db
+      .from("payment_orders")
+      .select("id, status, amount_local, currency, country_code, mode, payer_email, created_at")
       .order("created_at", { ascending: false })
-      .limit(25);
-    return (data ?? []).map((row) => ({
-      ...row,
-      amount_eur: Number(row.amount_eur),
+      .limit(100);
+    return ((data ?? []) as Array<{ id: string; status: string; amount_local: number; currency: string; country_code: string; mode: string; payer_email: string | null; created_at: string }>).map((row) => ({
+      transaction_id: row.id,
+      status: row.status,
+      amount_eur: 0,
       amount_local: Number(row.amount_local),
-    }));
+      currency: row.currency,
+      country_code: row.country_code,
+      payment_method: row.mode,
+      customer_email: row.payer_email,
+      created_at: row.created_at,
+    })) as AdminOrder[];
   });
 
 export type AdminSubscription = {
