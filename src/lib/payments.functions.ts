@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SUPPORTED_COUNTRIES, findCountry } from "@/lib/payments/countries";
+import { operateurIndisponible } from "@/lib/payments/operateurs";
 
 export type PriceRow = {
   id: string;
@@ -89,6 +90,7 @@ export const listPaymentMethods = createServerFn({ method: "GET" })
           mobileFormat: (m.mobile_format ?? null) as string | null,
           length: (m.length ?? null) as number | null,
           prefix: (m.prefix ?? null) as string | null,
+          disponible: !operateurIndisponible(country.code, String(m.payment_method ?? m.code ?? ""), String(m.label ?? "")),
         }))
         .filter((m) => m.code.length > 0),
     };
@@ -165,6 +167,10 @@ export const startPayment = createServerFn({ method: "POST" })
     const compte = String((context.claims as { email?: string }).email ?? "").toLowerCase();
     if (data.mode !== "manual" && data.email && data.email.trim().toLowerCase() !== compte) {
       return { ok: false as const, message: "L'e-mail doit être celui de votre compte." };
+    }
+
+    if (data.mode !== "hosted" && data.mode !== "manual" && data.paymentMethod && operateurIndisponible(data.countryCode, data.paymentMethod)) {
+      return { ok: false as const, message: "Cet opérateur est momentanément indisponible. Choisissez un autre moyen de paiement." };
     }
 
     const orderId = `sf-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;

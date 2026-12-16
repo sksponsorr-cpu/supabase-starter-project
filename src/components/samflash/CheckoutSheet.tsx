@@ -7,7 +7,7 @@ import { SUPPORT_WHATSAPP } from "@/lib/support";
 import { useAuth } from "@/hooks/useAuth";
 
 type Step = "country" | "method" | "manual" | "details" | "waiting" | "done" | "failed";
-type Method = { code: string; label: string; mobileFormat: string | null; length: number | null; prefix: string | null };
+type Method = { code: string; label: string; mobileFormat: string | null; length: number | null; prefix: string | null; disponible?: boolean };
 type Quote = {
   amountLocal: number; currency: string; discountPercent: number; discountEur: number; credits: number; baseEur: number;
 };
@@ -283,7 +283,9 @@ export function CheckoutSheet({
                   <button
                     key={m.code}
                     type="button"
+                    disabled={m.disponible === false}
                     onClick={() => {
+                      if (m.disponible === false) return;
                       setMethod(m);
                       setStep("details");
                     }}
@@ -291,7 +293,7 @@ export function CheckoutSheet({
                     className="ck-tile flex animate-[ck-in_.5s_ease_both] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-emerald-400/10"
                   >
                     <span className="flex items-center gap-3 font-semibold"><Smartphone className="h-4 w-4 text-emerald-300" />{m.label}</span>
-                    <span className="text-emerald-300">›</span>
+                    <span className={m.disponible === false ? "text-xs text-white/50" : "text-emerald-300"}>{m.disponible === false ? "Indisponible" : "›"}</span>
                   </button>
                 ))}
               </div>
