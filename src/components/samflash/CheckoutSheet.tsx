@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Loader2, Smartphone, X, AlertTriangle, ExternalLink }
 import { listPaymentMethods, quotePrice, startPayment, getOrderStatus, signalerPaiementBloque } from "@/lib/payments.functions";
 import { SUPPORTED_COUNTRIES, formatLocalAmount, getFlagEmoji, normalizeMobile, findCountry, mobileForFlashpay } from "@/lib/payments/countries";
 import { SUPPORT_WHATSAPP } from "@/lib/support";
+import { FRAIS_OPERATEUR_PERCENT, montantAvecFraisOperateur } from "@/lib/payments/operateurs";
 import { useAuth } from "@/hooks/useAuth";
 
 type Step = "country" | "method" | "manual" | "details" | "waiting" | "done" | "failed";
@@ -349,6 +350,14 @@ export function CheckoutSheet({
               placeholder={countryInfo ? `+${countryInfo.dial} numéro mobile` : "Numéro mobile"}
               className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm outline-none transition-colors focus:border-emerald-400"
             />}
+            {quote && method && (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-xs text-muted-foreground">
+                <div className="flex justify-between"><span>Montant du forfait</span><span>{formatLocalAmount(quote.amountLocal, quote.currency)}</span></div>
+                <div className="mt-1 flex justify-between"><span>Frais de l'opérateur ({FRAIS_OPERATEUR_PERCENT} %)</span><span>+ {formatLocalAmount(montantAvecFraisOperateur(quote.amountLocal).frais, quote.currency)}</span></div>
+                <div className="mt-2 flex justify-between border-t border-white/10 pt-2 text-sm font-semibold text-white"><span>Total à payer</span><span>{formatLocalAmount(montantAvecFraisOperateur(quote.amountLocal).total, quote.currency)}</span></div>
+                <p className="mt-2">Les frais de l'opérateur sont ajoutés au montant du forfait. Ils figurent dans le total ci-dessus.</p>
+              </div>
+            )}
             {method && normalized && !mobileErreur && <p className="text-xs text-emerald-300">Numéro : {normalized.international}</p>}
             {method && mobileErreur && <p className="text-xs text-red-400">{mobileErreur}</p>}
             <button
@@ -358,7 +367,7 @@ export function CheckoutSheet({
               className="ck-btn flex w-full items-center justify-center gap-2 rounded-full bg-emerald-400 py-3.5 text-sm font-bold text-black transition-transform disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Payer {quote ? formatLocalAmount(quote.amountLocal, quote.currency) : ""}
+              Payer {quote ? formatLocalAmount(montantAvecFraisOperateur(quote.amountLocal).total, quote.currency) : ""}
             </button>
           </div>
         )}
