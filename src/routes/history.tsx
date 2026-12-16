@@ -124,6 +124,7 @@ function HistoryPage() {
                   </button>
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/70 px-3 py-2 backdrop-blur-md">
                     <p className="text-[11px] font-medium line-clamp-2">{g.prompt}</p>
+                    {g.credits_spent != null && <p className="text-[11px] text-muted-foreground">{g.credits_spent} crédit{g.credits_spent > 1 ? "s" : ""}</p>}
                     {g.created_at && (
                       <p className="text-[10px] text-muted-foreground mt-1">
                         {new Date(g.created_at).toLocaleDateString()}

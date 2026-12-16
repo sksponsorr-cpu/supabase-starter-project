@@ -321,6 +321,7 @@ export type Database = {
       };
       generations: {
         Row: {
+          credits_spent: number | null
           approved: boolean;
           aspect_ratio: string | null;
           created_at: string;
@@ -344,6 +345,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          credits_spent?: number | null
           approved?: boolean;
           aspect_ratio?: string | null;
           created_at?: string;
@@ -366,6 +368,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          credits_spent?: number | null
           approved?: boolean;
           aspect_ratio?: string | null;
           created_at?: string;

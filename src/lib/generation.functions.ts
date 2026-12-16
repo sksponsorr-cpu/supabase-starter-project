@@ -92,7 +92,7 @@ export const listGenerations = createServerFn({ method: "GET" })
     const { data } = await context.supabase
       .from("generations")
       .select(
-        "id, prompt, media_type, resolution, duration, aspect_ratio, media_url, storage_path, status, duration_seconds, error_message, created_at",
+        "id, prompt, media_type, resolution, duration, aspect_ratio, media_url, storage_path, status, duration_seconds, error_message, created_at, credits_spent",
       )
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false })

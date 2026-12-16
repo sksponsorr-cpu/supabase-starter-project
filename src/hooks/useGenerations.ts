@@ -5,6 +5,7 @@ import { listGenerations } from "@/lib/generation.functions";
 export type Generation = {
   id: string;
   prompt: string;
+  credits_spent?: number | null;
   media_type: string;
   resolution: string | null;
   duration: string | null;

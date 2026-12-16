@@ -476,6 +476,7 @@ export async function runGeneration(
         status: fields.status,
         error_message: fields.errorMessage,
         provider_task_id: fields.providerTaskId ?? null,
+        credits_spent: creditCost,
       })
       .select("id")
       .single();
