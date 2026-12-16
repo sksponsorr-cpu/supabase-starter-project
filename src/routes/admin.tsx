@@ -49,6 +49,7 @@ import {
  listAdminPrices,
  updateAdminPrice,
  listAdminOrders,
+ adminVerifierCommande,
  listAdminSubscriptions,
  getAdminTimeSeries,
  getFinancialDashboard,
@@ -174,6 +175,10 @@ function AdminPage() {
  const fetchPrices = useServerFn(listAdminPrices);
  const savePrice = useServerFn(updateAdminPrice);
  const fetchOrders = useServerFn(listAdminOrders);
+ const verifierCommande = useServerFn(adminVerifierCommande);
+ const [filtreEchecs, setFiltreEchecs] = useState(false);
+ const [verifInfo, setVerifInfo] = useState<Record<string, string>>({});
+ const ECHEC_OU_ATTENTE = ["failed", "cancelled", "expired", "pending"];
  const fetchMembers = useServerFn(listTeamMembers);
  const fetchInvites = useServerFn(listInvitations);
  const invite = useServerFn(inviteTeamMember);
@@ -1992,9 +1997,14 @@ function AdminPage() {
 
       {active === "orders" && (
        <section className="pt-5">
-        <h2 className="text-[22px] font-semibold tracking-tight">Paiements récents</h2>
+        <div className="flex flex-wrap items-center gap-3">
+         <h2 className="text-[22px] font-semibold tracking-tight">Paiements récents</h2>
+         <button type="button" onClick={() => setFiltreEchecs((v) => !v)} className={`rounded-full border px-4 py-1.5 text-xs font-semibold ${filtreEchecs ? "border-amber-400 text-amber-300" : "border-border text-muted-foreground"}`}>
+          {filtreEchecs ? "Échecs et attentes uniquement" : "Tous les paiements"}
+         </button>
+        </div>
         <ul className="mt-4 space-y-2">
-         {orders.map((o) => (
+         {orders.filter((o) => !filtreEchecs || ECHEC_OU_ATTENTE.includes(o.status)).map((o) => (
           <li
            key={o.transaction_id}
            className="rounded-3xl border border-border/70 bg-card/50 p-4 text-sm backdrop-blur-xl"
@@ -2011,6 +2021,28 @@ function AdminPage() {
             </span>
            </div>
            <p className="mt-1 truncate">{o.customer_email}</p>
+           {ECHEC_OU_ATTENTE.includes(o.status) && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+             <button
+              type="button"
+              onClick={async () => {
+               setVerifInfo((v) => ({ ...v, [o.transaction_id]: "Vérification…" }));
+               try {
+                const r = await verifierCommande({ data: { transactionId: o.transaction_id } });
+                setVerifInfo((v) => ({ ...v, [o.transaction_id]: r.message }));
+                const fresh = await fetchOrders({});
+                setOrders(fresh as AdminOrder[]);
+               } catch {
+                setVerifInfo((v) => ({ ...v, [o.transaction_id]: "Vérification impossible pour le moment." }));
+               }
+              }}
+              className="rounded-full border border-border px-4 py-1.5 text-xs font-semibold hover:border-emerald-400"
+             >
+              Vérifier et renvoyer
+             </button>
+             {verifInfo[o.transaction_id] && <span className="text-xs text-muted-foreground">{verifInfo[o.transaction_id]}</span>}
+            </div>
+           )}
            <p className="text-[11px] text-muted-foreground">
             {o.amount_local} {o.currency} · {o.amount_eur.toFixed(2)} €
            </p>

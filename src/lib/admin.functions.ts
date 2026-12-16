@@ -394,6 +394,40 @@ export const listAdminOrders = createServerFn({ method: "GET" })
     })) as AdminOrder[];
   });
 
+/**
+ * Vérifie une commande auprès de FlashPay (GET /collections/{id}) puis applique le résultat :
+ * livraison si « successful » (une seule fois), statut mis à jour si « failed », « cancelled » ou « expired ».
+ */
+export const adminVerifierCommande = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { transactionId: string }) => input)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = supabaseAdmin as any;
+    const { data: order } = await db.from("payment_orders").select("id, status").eq("id", data.transactionId).maybeSingle();
+    if (!order) return { ok: false as const, status: "unknown", message: "Commande introuvable." };
+    if (order.status === "paid") return { ok: true as const, status: "paid", message: "Commande déjà livrée." };
+
+    const { getCollectionStatus } = await import("@/lib/services/flashpay.server");
+    const check = await getCollectionStatus(order.id);
+    if (!check.ok) return { ok: false as const, status: order.status as string, message: check.message ?? "Vérification impossible pour le moment." };
+
+    if (check.status === "successful") {
+      const { applyPaidOrder } = await import("@/lib/payments/orders.server");
+      const livree = await applyPaidOrder(order.id);
+      return livree
+        ? { ok: true as const, status: "paid", message: "Paiement confirmé : crédits ajoutés." }
+        : { ok: false as const, status: "pending", message: "Confirmé chez FlashPay mais la livraison a échoué. Voir les journaux." };
+    }
+    if (check.status === "failed" || check.status === "cancelled" || check.status === "expired") {
+      await db.from("payment_orders").update({ status: check.status }).eq("id", order.id);
+      return { ok: true as const, status: check.status, message: `Statut FlashPay : ${check.status}.` };
+    }
+    return { ok: true as const, status: check.status ?? (order.status as string), message: "Toujours en attente chez FlashPay." };
+  });
+
 export type AdminSubscription = {
   id: string;
   user_id: string;
